@@ -29,6 +29,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
@@ -77,6 +78,16 @@ public final class Messages {
    * pattern can be parsed exactly once per language file instead of on every timestamp render.
    */
   private final DateTimeFormatter dateFormatter;
+
+  /**
+   * Renders static (placeholder-free) message templates through MiniMessage and caches the parsed
+   * {@link Component} by its template text. The GUI re-renders the same fixed item names and lore
+   * lines on every open / page turn, so re-deserializing these identical strings each time is
+   * pure waste; the parse of a given template is a pure function of the text, so sharing the
+   * result is behaviour-identical. Dynamic (placeholder-bearing) renders never use this cache.
+   */
+  private static final Map<String, Component> STATIC_COMPONENT_CACHE =
+      new ConcurrentHashMap<>();
 
   private Messages(Map<String, Object> values, String language) {
 
@@ -378,7 +389,23 @@ public final class Messages {
 
       if (placeholders == null || placeholders.isEmpty()) {
 
-        return MINI_MESSAGE.deserialize(template);
+        // Static (placeholder-free) render: cache the parsed component by its template text.
+        // The GUI re-renders the same fixed item names and lore lines on every open / page
+        // turn, so this collapses hundreds of identical MiniMessage parses per panel into one.
+        return STATIC_COMPONENT_CACHE.computeIfAbsent(
+            template,
+            text -> {
+              try {
+
+                return MINI_MESSAGE.deserialize(text);
+
+              } catch (RuntimeException exception) {
+
+                // Mirror the outer fallback: a bad template degrades to plain text, and the
+                // fallback is cached too so a malformed line is only parsed once.
+                return Component.text(text);
+              }
+            });
       }
 
       String prepared = template;

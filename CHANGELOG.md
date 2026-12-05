@@ -11,6 +11,22 @@
 
 ### 1.3.0 更新一览（2026-11-21，持续更新中）
 
+### 性能优化：静态文案渲染缓存 + 未处理举报数 O(1)（性能，2026-12-05）
+
+ReportDesk 1.3.0（未发布）对两条高频热点路径做了性能优化，均保持**零行为变化**（纯优化，输出与既有完全一致）。其一，GUI 每次开面板 / 翻页 / 刷新列表都会把同一批**静态**文案（物品名、固定 lore、按钮文字）反复交给 MiniMessage 解析并序列化成 legacy 字符串，属于纯重复计算；现在 `Messages` 增加一个线程安全的静态文案渲染缓存，按模板文本复用已解析的 `Component`，把每次面板的数百次重复解析收敛为每模板一次（带占位符的动态文案不走缓存，行为不变）。其二，「未处理举报数」`ReportRepository#openCount` 过去每次都对全部目标分组求和（O(目标数)），而管理详情 / verdict 屏的「下一条未处理」徽标每次开面板都要读它；现在改为在 `indexOpenAdd` / `indexOpenRemove` 两个唯一增减入口上维护一个原子计数器，查询降为 O(1)。
+
+ReportDesk 1.3.0 (unreleased) optimises two hot paths with **zero behavioural change** (pure performance, output identical to before). First, the GUI re-parses and re-serialises the same batch of **static** strings (item names, fixed lore, button labels) through MiniMessage on every panel open / page turn / list refresh — pure redundant work; `Messages` now carries a thread-safe static-render cache that reuses the parsed `Component` by template text, collapsing hundreds of identical parses per panel into one per template (placeholder-bearing dynamic renders bypass the cache and are unchanged). Second, the open-report count (`ReportRepository#openCount`) previously summed every target group (O(targets)) and is read on every admin detail / verdict screen for the "next open" badge; it is now an atomic counter maintained at the two only mutators (`indexOpenAdd` / `indexOpenRemove`), reducing the query to O(1).
+
+**优化**
+- `Messages` 静态文案渲染缓存：`renderComponent` 的空占位符分支（`placeholders` 为空，即固定文案）改为 `STATIC_COMPONENT_CACHE.computeIfAbsent(template, ...)`，按模板文本复用已解析的 `Component`；解析失败回退为纯文本并同样缓存（坏行只解析一次）。带占位符的动态文案（举报详情、时间戳、玩家名等）保持原逐次渲染，**输出与优化前逐字节一致**。
+- `ReportRepository#openCount` O(1)：新增 `AtomicLong openCounter`，在 `indexOpenAdd`（`incrementAndGet`）与 `indexOpenRemove`（仅在实际移除时 `decrementAndGet`）维护；查询直接读计数器，替代过去遍历 `openByTarget.values()` 的 O(目标数) 求和。计数与既有 `openByTarget` 索引严格同步，语义不变。
+
+**测试**
+- `./gradlew test build` 全绿（343 项）；`ReportRepositoryTest`（含 `openIndexFollowsStatusChanges` / `removingAReportDecrementsBothIndexes` / `findOpenDuplicate...`）与 `MessagesTest`（静态渲染 / 占位符渲染 / 前缀拼接）既有用例全部保持通过，证明两条优化路径无行为回归。
+
+**门控**
+- 两条优化均为纯性能改动，不新增配置项、不改变默认值；静态缓存为进程内 `ConcurrentHashMap`，语言重载时旧 `Messages` 实例随 GC 回收、新实例建空缓存，无泄漏。
+
 ### 一键处罚 / 奖励面板健壮性修复 + 通知 Folia region 路由（修复 / 安全，2026-12-05）
 
 ReportDesk 1.3.0（未发布）修复了一键「处罚 / 奖励」面板的三处健壮性问题，并对管理通知的 Folia region 线程模型做了一致性强化。三处修复：其一，「一键全部执行」按钮过去没有记忆已执行状态，管理员在 300ms 管理冷却过后再次点击会把封禁 / 扣物等预设命令**重复执行**，现改为把每侧的完成标记挂在 `ReportDeskHolder` 上，执行后该侧按钮置灰为「已执行」且再次点击不再下发命令；其二，面板每条命令过去只写一条「共 N 条」的合并审计，无法追溯到底执行了哪几条，现改为**逐条**写审计并记录解析后的具体命令，与 `PunishmentService` 的审计粒度对齐；其三，`execute` 过去无论主线程与否都返回「计划条数」，现主线程（GUI 正常路径）返回**实际执行数**，音效与提示更准确。同时对 `NotificationService#sendStaff` 做 Folia region 路由：玩家侧 `sendMessage` 现在按管理员逐一投递到各自 region（与 `playStaffSound` 既有模式一致），控制台消息保持全局线程，消除 Folia 上跨 region 发聊天消息的 region 违规。

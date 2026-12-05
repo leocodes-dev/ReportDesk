@@ -57,6 +57,13 @@ public final class ReportRepository {
 
   private final AtomicLong nextId = new AtomicLong(1L);
 
+  /**
+   * Running count of currently open reports, maintained in lock-step with {@link #openByTarget} on
+   * every {@link #indexOpenAdd} / {@link #indexOpenRemove} so {@link #openCount()} is O(1) instead
+   * of an O(targets) scan on each GUI render / "next open" badge.
+   */
+  private final AtomicLong openCounter = new AtomicLong(0L);
+
   private volatile boolean ready;
 
   /** Open report ids grouped by normalised target name; the inner map acts as a set. */
@@ -215,14 +222,7 @@ public final class ReportRepository {
   /** Number of reports that are currently open; a lookup, not a scan. */
   public int openCount() {
 
-    int total = 0;
-
-    for (ConcurrentHashMap<Long, Boolean> set : openByTarget.values()) {
-
-      total += set.size();
-    }
-
-    return total;
+    return (int) openCounter.get();
   }
 
   public List<Report> filter(ReportFilter filter) {
@@ -399,6 +399,8 @@ public final class ReportRepository {
       openByTarget
           .computeIfAbsent(normalizeTarget(targetName), ignored -> new ConcurrentHashMap<>())
           .put(reportId, Boolean.TRUE);
+
+      openCounter.incrementAndGet();
     }
   }
 
@@ -408,9 +410,9 @@ public final class ReportRepository {
 
       ConcurrentHashMap<Long, Boolean> set = openByTarget.get(normalizeTarget(targetName));
 
-      if (set != null) {
+      if (set != null && set.remove(reportId) != null) {
 
-        set.remove(reportId);
+        openCounter.decrementAndGet();
       }
     }
   }
