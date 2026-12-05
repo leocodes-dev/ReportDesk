@@ -11,6 +11,20 @@
 
 ### 1.3.0 更新一览（2026-11-21，持续更新中）
 
+### 修复 Paper 1.21.11 点击 GUI 报错（兼容性，2026-12-05）
+
+ReportDesk 1.3.0（未发布）修复了一个在 Paper 1.21.11 上点击任意 GUI 都会抛 `IncompatibleClassChangeError: Found interface org.bukkit.inventory.InventoryView, but class was expected` 的严重兼容性问题。Paper 在 1.21 系列把 `InventoryView` 从抽象类改成了接口，而插件基于 1.20.1 API 编译，`event.getView().getTopInventory()` 会生成针对 class 的 `invokevirtual` 指令，运行时遇到 interface 即失败，导致所有 GUI 按钮失效。现在全部改用 `InventoryEvent#getInventory()`（声明在稳定的 `InventoryEvent` 类上，语义同样返回顶层 inventory），覆盖点击监听、拖拽监听与 `GuiService#handleClick` 的 4 处调用。
+
+ReportDesk 1.3.0 (unreleased) fixes a severe compatibility issue where clicking any GUI on Paper 1.21.11 threw `IncompatibleClassChangeError: Found interface org.bukkit.inventory.InventoryView, but class was expected`. Paper 1.21 changed `InventoryView` from an abstract class into an interface, while the plugin is compiled against the 1.20.1 API; `event.getView().getTopInventory()` compiles to an `invokevirtual` against a class and fails at runtime against an interface, breaking every GUI button. All four call sites (click listener, drag listener and `GuiService#handleClick`) now use `InventoryEvent#getInventory()`, a method declared on the stable `InventoryEvent` class with identical top-inventory semantics.
+
+**修复**
+- `GuiClickListener#onClick` / `#onDrag`、`GuiService#handleClick` 统一把 `getView().getTopInventory()` 换成 `getInventory()`；源码中不再有 `getView()` 调用。
+- 不需要升级编译 API 版本或改变 `api-version: '1.20'`，1.20 与 1.21 服务端均可正常加载。
+
+**测试**
+- 新增 `GuiBinaryCompatibilityTest`：读取编译后的 `GuiClickListener` / `GuiService` 字节码，断言常量池不含 `getTopInventory` / `getBottomInventory`，防止回归。
+- `./gradlew test build` 全绿，360 项测试全部通过。
+
 ### 发布前安全排查与加固（安全，2026-12-05）
 
 ReportDesk 1.3.0（未发布）在发布前对插件做了一次覆盖 Web API、游戏内命令、存储与前端的漏洞排查，并修复了其中可直接利用的问题。HTTP 请求体过去先用 `readAllBytes()` 无上限读取再与 `max-body-bytes` 比较，单个请求即可把堆内存打满；现在改为按上限 +1 字节的流式有界读取，超限立即返回 413。举报详情接口过去会把完整证据快照附加到响应中，绕过了专供证据端点使用的 `evidence` 权限；现在只有具备该权限的会话才能拿到完整证据。SSE 连接数量过去没有上限，持有账号的攻击者可以开大量长连接耗尽 HTTP 工作线程；新增配置项 `web-api.max-sse-clients`（默认 25）并在注册连接时原子校验。EventSource 无法携带自定义请求头，过去直接把完整会话 token 放进 URL，可能被引擎访问日志记录；现在浏览器先调用 `/api/stream-token` 换取两分钟有效、仅可用于 `/api/events` 的只读流 token，且退出登录会立即吊销。所有响应统一补充 `X-Content-Type-Options`、`X-Frame-Options`、`Referrer-Policy` 与限制性 `Content-Security-Policy`，前端对分类名、颜色与管理员选项补上 HTML/CSS 转义。命令权限、文件存储路径与配置写入路径经复核未发现越权或路径穿越问题。

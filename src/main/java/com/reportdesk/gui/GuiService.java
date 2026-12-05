@@ -3271,7 +3271,7 @@ public final class GuiService {
 
   public void handleClick(InventoryClickEvent event) {
 
-    if (!(event.getView().getTopInventory().getHolder() instanceof ReportDeskHolder holder)) {
+    if (!(event.getInventory().getHolder() instanceof ReportDeskHolder holder)) {
 
       return;
     }
@@ -3284,7 +3284,7 @@ public final class GuiService {
     }
 
     if (event.getClickedInventory() == null
-        || !event.getClickedInventory().equals(event.getView().getTopInventory())) {
+        || !event.getClickedInventory().equals(event.getInventory())) {
 
       return;
     }

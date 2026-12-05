@@ -53,7 +53,7 @@ public final class GuiClickListener implements Listener {
   @EventHandler(priority = EventPriority.NORMAL)
   public void onClick(InventoryClickEvent event) {
 
-    if (!(event.getView().getTopInventory().getHolder() instanceof ReportDeskHolder)) {
+    if (!(event.getInventory().getHolder() instanceof ReportDeskHolder)) {
 
       return;
     }
@@ -75,7 +75,7 @@ public final class GuiClickListener implements Listener {
   @EventHandler(priority = EventPriority.NORMAL)
   public void onDrag(InventoryDragEvent event) {
 
-    if (event.getView().getTopInventory().getHolder() instanceof ReportDeskHolder) {
+    if (event.getInventory().getHolder() instanceof ReportDeskHolder) {
 
       event.setCancelled(true);
     }
