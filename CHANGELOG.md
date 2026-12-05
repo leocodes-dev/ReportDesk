@@ -89,6 +89,19 @@ ReportDesk 1.0.0 (unreleased) fixes a message-rendering defect that affected eve
 **测试**
 - 新增 2 项回归测试（gradient 降级后 legacy 渲染仅保留单一色码、降级幂等性）；全量 364 项测试通过。
 
+### 修复 stripColors 漏处理新版 hex 前缀 + 内置前缀降为 16 标准色（Bug 修复，2026-12-05）
+
+ReportDesk 1.0.0（未发布）修复了上一个版本把渐变前缀降级为 hex 色 `<color:#0072ff>` 后带出的两个连锁问题。shaded 的 Adventure 4.x legacy 序列化器把 hex 颜色输出为现代 `§#RRGGBB` 标记，而 `Messages.stripColors` 此前只识别旧式 `§x RRGGBB`，导致所有纯文本消费者（webhook 标题/内容、证据快照、处罚命令渲染、类别名展示）会残留 `§#0072ff` 脏字符；同时 `§#` 在 1.20.x 客户端上渲染不稳定（跨版本差异）。本次修复：(1) `stripColors` 同时识别 `§x` 与 `§#` 两种 hex 标记，无论来自哪代 shaded 库都不会再漏剥；(2) 12 个内置语言文件的 `prefix` 从 `<color:#0072ff>` 改为 16 标准色 `<light_blue>`（即 `§9` 蓝），全版本/全核心渲染零分歧，且 `stripColors` 天然处理得了单字符颜色码；(3) 新增回归测试锁定"现代 `§#` 与旧式 `§x` hex 段都能被剥掉"。
+
+ReportDesk 1.0.0 (unreleased) fixes two follow-on issues introduced when the previous release downgraded the gradient prefix to a hex colour. The shaded Adventure 4.x legacy serializer emits the modern `§#RRGGBB` marker for hex colours, but `Messages.stripColors` only recognised the older `§x RRGGBB` form, leaving a stray `§#0072ff` fragment in every plain-text consumer (webhook titles/content, evidence snapshots, punishment command rendering, category labels); on top of that, `§#` is unstable across 1.20.x client versions. The fix: (1) `stripColors` now recognises both `§x` and `§#` hex markers so no stray hex code leaks through regardless of which shaded-Adventure generation is in use; (2) the 12 bundled language files' `prefix` is changed from `<color:#0072ff>` to the 16 standard colour `<light_blue>` (`§9` blue), which renders identically across every vanilla version and core; and (3) a regression test locks in that both the modern `§#` and legacy `§x` hex runs are stripped.
+
+**修复**
+- `Messages.stripColors`：hex 段识别从 `§x`/`&x` 扩展到 `§#`/`&#`，纯文本消费者（webhook、证据快照、处罚命令、类别名）不再残留 `§#0072ff` 脏字符。
+- 12 个内置 `lang/*.yml` 的 `prefix` 由 `<color:#0072ff>`（hex 色）改为 `<light_blue>`（16 标准色 `§9` 蓝），消除跨版本 `§#`/`§x` 兼容分歧。
+
+**测试**
+- 新增 `MessagesTest#stripColorsRemovesBothModernAndLegacyHexMarkers`；全量测试通过。
+
 ### 修复 Paper 1.21.11 点击 GUI 报错（兼容性，2026-12-05）
 
 ReportDesk 1.3.0（未发布）修复了一个在 Paper 1.21.11 上点击任意 GUI 都会抛 `IncompatibleClassChangeError: Found interface org.bukkit.inventory.InventoryView, but class was expected` 的严重兼容性问题。Paper 在 1.21 系列把 `InventoryView` 从抽象类改成了接口，而插件基于 1.20.1 API 编译，`event.getView().getTopInventory()` 会生成针对 class 的 `invokevirtual` 指令，运行时遇到 interface 即失败，导致所有 GUI 按钮失效。现在全部改用 `InventoryEvent#getInventory()`（声明在稳定的 `InventoryEvent` 类上，语义同样返回顶层 inventory），覆盖点击监听、拖拽监听与 `GuiService#handleClick` 的 4 处调用。

@@ -216,6 +216,25 @@ config:
   }
 
   @Test
+  void stripColorsRemovesBothModernAndLegacyHexMarkers() {
+
+    // The shaded Adventure 4.x legacy serializer emits the modern "§#RRGGBB" hex marker, while
+    // older cores (and the legacy "§x RRGGBB" form) also appear in the wild; both must be
+    // stripped so plain-text consumers (webhook payloads, evidence snapshots, punishment
+    // commands, category labels) never see a stray hex code.
+    assertEquals(
+        "ReportDesk » hello",
+        Messages.stripColors("§#0072ff§lReportDesk§r §8» §fhello"));
+
+    assertEquals(
+        "legacy hex also stripped",
+        Messages.stripColors("§x0072fflegacy hex also stripped"));
+
+    // Plain 16-colour codes are still stripped too.
+    assertEquals("plain", Messages.stripColors("§9plain"));
+  }
+
+  @Test
   void gradientDowngradeIsIdempotentAndPreservesNonGradientText() {
 
     assertEquals(

@@ -317,6 +317,27 @@ public final class Messages {
 
         char next = Character.toLowerCase(text.charAt(index + 1));
 
+        if (next == 'x' || next == '#') {
+
+          // Hex colour run. The marker depends on the shaded Adventure version:
+          // legacy outputs "§x RRGGBB" while newer ones emit "§# RRGGBB". In either
+          // case the marker plus up to six hex digits must be dropped so plain-text
+          // consumers (webhook, evidence snapshots, punishment commands, category
+          // labels) never see a stray hex code.
+          int end = index + 2;
+
+          while (end < text.length()
+              && end - (index + 2) < 6
+              && "0123456789abcdefABCDEF".indexOf(text.charAt(end)) >= 0) {
+
+            end++;
+          }
+
+          index = end;
+
+          continue;
+        }
+
         boolean code =
             (next >= '0' && next <= '9')
                 || (next >= 'a' && next <= 'f')
@@ -325,27 +346,9 @@ public final class Messages {
                 || next == 'm'
                 || next == 'n'
                 || next == 'o'
-                || next == 'r'
-                || next == 'x';
+                || next == 'r';
 
         if (code) {
-
-          if (next == 'x') {
-
-            // Hex color run: §xRRGGBB — drop the six hex digits as well.
-            int end = index + 2;
-
-            while (end < text.length()
-                && end - (index + 2) < 6
-                && "0123456789abcdefABCDEF".indexOf(text.charAt(end)) >= 0) {
-
-              end++;
-            }
-
-            index = end;
-
-            continue;
-          }
 
           index += 2;
 
