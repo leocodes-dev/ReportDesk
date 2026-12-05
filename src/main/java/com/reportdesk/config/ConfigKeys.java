@@ -141,6 +141,8 @@ public final class ConfigKeys {
           bool("gui.admin.enabled", config -> config.gui().admin().enabled()),
           bool(
               "gui.admin.confirm-destructive", config -> config.gui().admin().confirmDestructive()),
+          string("gui.frame-border-material", config -> config.gui().frameBorderMaterial()),
+          string("gui.frame-panel-material", config -> config.gui().framePanelMaterial()),
           bool("notifications.staff.enabled", config -> config.notifications().staffEnabled()),
           string(
               "notifications.staff.permission", config -> config.notifications().staffPermission()),

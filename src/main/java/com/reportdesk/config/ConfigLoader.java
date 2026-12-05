@@ -261,7 +261,9 @@ public final class ConfigLoader {
             string(guiSounds, "click", "ui.button.click"),
             string(guiSounds, "success", "entity.player.levelup"),
             string(guiSounds, "error", "entity.villager.no"),
-            adminGuiSettings);
+            adminGuiSettings,
+            string(gui, "frame-border-material", "LIGHT_BLUE_STAINED_GLASS_PANE"),
+            string(gui, "frame-panel-material", "LIGHT_GRAY_STAINED_GLASS_PANE"));
 
     String webhookUrl = string(webhook, "url", "");
 

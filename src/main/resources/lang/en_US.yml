@@ -822,6 +822,8 @@ Detect Java Client Language
         enabled: 'Enable GUI'
         fill-empty-slots: 'Fill Empty Slots'
         close-on-action: 'Close GUI on Action'
+        frame-border-material: 'Frame Border Material'
+        frame-panel-material: 'Panel Background Material'
         sounds:
           enabled: 'Enable GUI Sounds'
           click: 'Click Sound'
@@ -1003,6 +1005,8 @@ Probe Java clients for their system region language (best-effort).
         enabled: 'Whether the plugin graphical interface is enabled.'
         fill-empty-slots: 'Fill unused GUI slots with decorative items.'
         close-on-action: 'Close the current menu automatically after performing an action.'
+        frame-border-material: 'Glass material name for the outer menu frame, echoing the brand accent to form a card border.'
+        frame-panel-material: 'Material name for the interior background outside the content area, giving the frame a two-tone look.'
         sounds:
           enabled: 'Play sounds when GUI buttons are clicked.'
           click: 'Sound played when a button is clicked.'

@@ -210,6 +210,13 @@ gui:
   fill-empty-slots: true
   # 管理操作后是否自动关闭 GUI。
   close-on-action: false
+  # 界面边框（外圈）用的玻璃方块材质名。与品牌色（ReportDesk 前缀的
+  # 青蓝渐变）呼应，默认浅蓝玻璃，让整块面板像一个带边框的卡片。
+  # 填无效材质名会在启动时告警并回退到默认浅蓝玻璃。
+  frame-border-material: 'LIGHT_BLUE_STAINED_GLASS_PANE'
+  # 内部背景（内容区之外的填充位）材质名。默认浅灰玻璃，与边框形成双色
+  # 层次，避免旧版整块深灰玻璃的"一片灰"观感。
+  frame-panel-material: 'LIGHT_GRAY_STAINED_GLASS_PANE'
   sounds:
     enabled: true
     click: 'ui.button.click'

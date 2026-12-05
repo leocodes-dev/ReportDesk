@@ -123,6 +123,16 @@ public final class GuiService {
     37, 38, 39, 40, 41, 42, 43
   };
 
+  /**
+   * Two-tone menu frame. The outer perimeter (first/last row and column) carries the brand
+   * accent in light blue so every panel reads as one cohesive bordered card; the interior
+   * background stays a soft light gray. This replaces the old uniform dark-gray glass, which
+   * made each menu look like a flat sea of identical panes.
+   */
+  private static final Material FRAME_BORDER_GLASS = Material.LIGHT_BLUE_STAINED_GLASS_PANE;
+
+  private static final Material FRAME_PANEL_GLASS = Material.LIGHT_GRAY_STAINED_GLASS_PANE;
+
   private static final int FILTER_STATUS_START = 10;
 
   private static final int FILTER_CATEGORY_SLOT = 28;
@@ -215,6 +225,15 @@ public final class GuiService {
   private final Map<UUID, ChatReviewState> chatReviews = new ConcurrentHashMap<>();
 
   private final Map<UUID, Long> lastAdminAction = new ConcurrentHashMap<>();
+
+  /** Live config instance the frame materials were last resolved from; a change triggers re-resolution. */
+  private PluginConfig frameConfig;
+
+  /** Resolved outer-perimeter frame material (defaults to the brand light-blue accent). */
+  private Material frameBorderMaterial = FRAME_BORDER_GLASS;
+
+  /** Resolved interior background material (defaults to a soft light gray). */
+  private Material framePanelMaterial = FRAME_PANEL_GLASS;
 
   public GuiService(ReportDeskPlugin plugin) {
 
@@ -4882,19 +4901,113 @@ public final class GuiService {
       return;
     }
 
-    ItemStack filler = item(Material.GRAY_STAINED_GLASS_PANE, " ", List.of());
+    refreshFrameMaterials();
 
     for (int slot = 0; slot < inventory.getSize(); slot++) {
 
-      if (slot == CLOSE_SLOT) {
+      if (slot == CLOSE_SLOT || inventory.getItem(slot) != null) {
 
         continue;
       }
 
-      if (inventory.getItem(slot) == null) {
+      // Perimeter slots take the brand accent so the whole panel reads as one
+      // bordered card; the interior background stays a soft neutral so the
+      // content items stand out instead of sinking into a sea of one colour.
 
-        inventory.setItem(slot, filler);
-      }
+      inventory.setItem(
+          slot, item(isFrameBorder(slot) ? frameBorderMaterial : framePanelMaterial, " ", List.of()));
+    }
+  }
+
+  /**
+   * Perimeter slots of the 54-slot chest (9 columns, 6 rows) form the outer card frame: the first
+   * row, the last row, and the first/last column of every row. Every ReportDesk menu uses the fixed
+   * {@link #SIZE} chest, so the last row is derived from it rather than hard-coded.
+   */
+  static boolean isFrameBorder(int slot) {
+
+    int row = slot / 9;
+
+    int column = slot % 9;
+
+    int lastRow = SIZE / 9 - 1;
+
+    return row == 0 || row == lastRow || column == 0 || column == 8;
+  }
+
+  /**
+   * Parses a configured {@code Material} name for the frame, returning the fallback when the name
+   * is blank or not a valid material. Pure and safe to call on every render; the caller may cache
+   * the result if it wants to avoid repeated work.
+   */
+  static Material safeMaterial(String name, Material fallback) {
+
+    if (name == null || name.isBlank()) {
+
+      return fallback;
+    }
+
+    try {
+
+      return Material.valueOf(name.trim().toUpperCase(Locale.ROOT));
+    } catch (IllegalArgumentException exception) {
+
+      return fallback;
+    }
+  }
+
+  /**
+   * Re-resolves the two frame materials when the live config instance changes (e.g. after
+   * {@code /reports config reload} or an in-game edit), so a misconfigured material name is
+   * warned about once per reload rather than spammed on every render, and a reloaded value
+   * takes effect without a restart. Called from {@link #fill} before the first render of a menu.
+   */
+  private void refreshFrameMaterials() {
+
+    PluginConfig config = plugin.config();
+
+    if (config == frameConfig) {
+
+      return;
+    }
+
+    frameConfig = config;
+
+    Material border = safeMaterial(config.gui().frameBorderMaterial(), FRAME_BORDER_GLASS);
+
+    Material panel = safeMaterial(config.gui().framePanelMaterial(), FRAME_PANEL_GLASS);
+
+    warnOnInvalidFrameMaterial("border", config.gui().frameBorderMaterial(), border);
+
+    warnOnInvalidFrameMaterial("panel", config.gui().framePanelMaterial(), panel);
+
+    this.frameBorderMaterial = border;
+
+    this.framePanelMaterial = panel;
+  }
+
+  /**
+   * Logs a single warning when a configured frame material is not a valid {@link Material} name
+   * (or not blank), so an operator can fix the config without the plugin silently looking wrong.
+   */
+  private void warnOnInvalidFrameMaterial(String part, String configured, Material resolved) {
+
+    if (configured == null || configured.isBlank()) {
+
+      return;
+    }
+
+    if (safeMaterial(configured, null) == null) {
+
+      plugin
+          .getLogger()
+          .warning(
+              "gui.frame-"
+                  + part
+                  + "-material '"
+                  + configured
+                  + "' is not a valid material; falling back to the built-in "
+                  + (part.equals("border") ? FRAME_BORDER_GLASS : FRAME_PANEL_GLASS));
     }
   }
 
