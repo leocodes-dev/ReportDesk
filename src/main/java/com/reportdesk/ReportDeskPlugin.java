@@ -263,7 +263,10 @@ public final class ReportDeskPlugin extends JavaPlugin {
             "ReportDesk enabled with "
                 + config.categories().size()
                 + " categories; evidence layer "
-                + (config.evidence().enabled() ? "enabled" : "disabled"));
+                + (config.evidence().enabled() ? "enabled" : "disabled")
+                + "; server core: "
+                + com.reportdesk.util.ServerCoreDetector.label(
+                    com.reportdesk.util.ServerCoreDetector.detect()));
   }
 
   @Override

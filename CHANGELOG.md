@@ -11,6 +11,25 @@
 
 ### 1.3.0 更新一览（2026-11-21，持续更新中）
 
+### Leaves 服务端核心支持（新增，2026-12-05）
+
+ReportDesk 1.3.0（未发布）新增 Leaves 服务端核心支持：Leaves（LeavesMC）为基于 Paper 的"修复原版特性"生电核心，其加载器在缺少可选的 `leaves-plugin.json` 时回退到 `paper-plugin.yml`，故 ReportDesk 通过随 jar 同发的 `paper-plugin.yml`（`api-version: '1.20'`）即可在 Leaves 上直接加载运行，无需任何额外描述符。本批次新增 `ServerCoreDetector` 运行时核心识别并在启动日志中报出当前核心，补齐了 README 与描述符注释中的 Leaves/Purpur 说明。
+
+ReportDesk 1.3.0 (unreleased) adds Leaves server-core support. Because Leaves (LeavesMC, a Paper fork that restores vanilla mechanics) falls back to `paper-plugin.yml` when its optional `leaves-plugin.json` descriptor is absent, ReportDesk loads and runs on Leaves out of the box with no extra descriptor. This batch adds a `ServerCoreDetector` for runtime core identification, reports the detected core in the startup log, and documents the Leaves/Purpur story in the README and the descriptor header.
+
+**新增**
+- Leaves 服务端核心支持：确认并记录 ReportDesk 经 `paper-plugin.yml` 在 Leaves 上可直接加载运行（Leaves 与 Purpur 同属 Paper 分支，缺少 `leaves-plugin.json` 时加载器回退到 `paper-plugin.yml`）；线程模型上 Leaves 为单线程 Paper 语义，Folia region 路径经 `TaskScheduler` 反射探测在 Leaves 上自动关闭，无 region 违规。
+- `com.reportdesk.util.ServerCoreDetector`：纯反射（零编译期依赖）识别 `Leaves / Folia / Purpur / Paper / Spigot / unknown` 六类核心。Leaves 用其专属 Feature API 类 `org.leavesmc.leaves.plugin.ServerFeatureManager` 强判定，Folia 走与 `TaskScheduler` 同源的 `getRegionScheduler` 探测；Purpur/Spigot 为尽力而为（缺标归入 Paper 系，与加载策略一致）；判定优先级 `Leaves > Folia > Purpur > Paper > Spigot > unknown`，各探针独立 `try/catch(Throwable)`，任一失败只使该探针为 false，绝不影响启动。
+- `ReportDeskPlugin#onEnable()` 启动日志追加一行"检测到的服务端核心"（`server core: Leaves` 等），便于运维核对运行环境；为非本地化日志行，未改动 12 语言文件。
+
+**文档**
+- README「支持版本」核心列表由 `Spigot / Paper / Folia` 扩展为 `Spigot / Paper / Folia / Purpur / Leaves`，并新增 Leaves（Paper 分支、`leaves-plugin.json` 可选、`paper-plugin.yml` 回退）与 `ServerCoreDetector` 启动日志的说明。
+- `ROADMAP.md` 新增 P2#19「Leaves 服务端核心支持 ✅」，并把面向 Leaves 1.21.4+ 的首级 `leaves-plugin.json`（可开 Mixin / AccessWidener）记为可选后续（因 `LeavesPluginMeta` 对 `api-version` 设 MINIMUM 门槛且本项目锁 `'1.20'`，默认不生成）。
+- `paper-plugin.yml` 顶部注释补充"Paper / Folia / Purpur / Leaves 均以此描述符承载，Leaves 缺 `leaves-plugin.json` 时回退至此"。
+
+**测试**
+- 新增 `ServerCoreDetectorTest`（9 项）：Leaves/Folia/Purpur 各自强判定、纯 Paper 归入 Paper 系、Spigot 地线、headless 归 unknown、判定优先级、`label` 稳定性与 null 安全、真实探针在裸测试 JVM 上不抛异常（`detect()` 恒返回枚举常量）。全量测试 `./gradlew test build` 通过。
+
 ### Folia 区域线程模型修复（四核心兼容审计，2026-12-05）
 
 **背景**

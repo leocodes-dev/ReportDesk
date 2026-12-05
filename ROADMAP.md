@@ -176,6 +176,16 @@
 - 验收：deprecation 警告清零；新版回归全绿。
 - **核实（2026-11）**：全项目无 `BaseComponent`，已统一 `net.kyori.adventure.text.Component`；`api-version` 锁 `'1.20'` 未动。
 
+### 19. Leaves 服务端核心支持 ✅
+- 目标：让 ReportDesk 在 LeavesMC（Leaves，Paper 分支、修复原版特性的"生电"核心）上与 Spigot/Paper/Purpur/Folia 一样开箱即用。
+- 结论：Leaves 的加载器（`PluginFileType` 的 `LEAVES / PAPER / SPIGOT` 三档）在没有可选的 `leaves-plugin.json` 时**回退到 `paper-plugin.yml`**，而 ReportDesk 本就随 jar 同发 `paper-plugin.yml`（`api-version: '1.20'`），故**无需任何描述符改动**即可在 Leaves 上加载运行。
+- 内容：
+  - 新增 `com.reportdesk.util.ServerCoreDetector`：纯反射（零编译期依赖）识别 `Leaves / Folia / Purpur / Paper / Spigot / unknown`；Leaves 用其专属 Feature API 类 `org.leavesmc.leaves.plugin.ServerFeatureManager` 强判定，Folia 走 `getRegionScheduler` 同源探测；Purpur/Spigot 为尽力而为（缺标归入 PAPER 系，与加载策略一致）；
+  - `ReportDeskPlugin.onEnable()` 启动日志追加一行"检测到的服务端核心"，便于运维核对运行环境（非本地化日志行，不动 12 语言文件）；
+  - README「支持版本」与 `paper-plugin.yml` 注释补上 Leaves/Purpur 说明；新增单测 `ServerCoreDetectorTest`（9 项，lambda 探针无需真服务器）。
+- 验收：`./gradlew test build` 全绿；Leaves 上经 `paper-plugin.yml` 加载，启动日志报出 `Leaves`；单线程语义下 Folia region 路径在 Leaves 上自动关闭、无 region 违规。
+- **可选后续（未做）**：面向 Leaves 1.21.4+ 的首级 `leaves-plugin.json` 描述符（可开 Mixin / AccessWidener、被 `paper-plugins` 归为 "Leaves Plugins"）；因 `LeavesPluginMeta` 对 `api-version` 设了 MINIMUM 门槛（master=1.21.4）且本项目锁 `'1.20'`，默认不生成，若需再单独门控权衡。
+
 ---
 
 ## 技术债务与重构（与上面并行做）

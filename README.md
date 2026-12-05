@@ -24,12 +24,15 @@ ReportDesk 是一个面向 Minecraft 服务器的玩家举报工作台：完整�
 
 ## 支持版本
 
-- 服务端：Spigot / Paper / Folia 1.20+（`api-version: 1.20`，对 1.20 及以上的各核心均可加载；编译目标为 Spigot 1.20.1 API，即三核心最低公共子集）
+- 服务端：Spigot / Paper / Folia / Purpur / **Leaves** 1.20+（`api-version: 1.20`，对 1.20 及以上的各核心均可加载；编译目标为 Spigot 1.20.1 API，即各核心最低公共子集）
 - 运行 JDK：Java 17+（产物为 Java 17 字节码，1.20 时代默认 JDK 17 可直接运行；1.21+ 的 Java 21 服务端同样兼容）
 - 兼容性说明：
   - `plugin.yml` 是 Spigot 的权威描述符，`paper-plugin.yml` 是 Paper/Folia 的权威描述符（两者 `api-version` 均为 `'1.20'`），随 jar 同发，核心各取所需
-  - 插件 jar 内部打包（relocate 到 `com.reportdesk.libs.*`）Adventure/MiniMessage 与 Gson，聊天与 GUI 文本统一走 legacy 格式（`§` 颜色码），三个核心上行为一致；lang 文件中没有 legacy 对应物的 MiniMessage 标签（如渐变、点击/悬停）在 Spigot 上降级为纯文本
-  - 主线程判定由 `com.reportdesk.util.PrimaryThread` 反射适配（Paper/Folia 的 `Bukkit.isPrimaryThread()`，Spigot 的 `CraftScheduler.isPrimaryThread()`），聊天输入监听使用三核心共有的 `AsyncPlayerChatEvent`
+  - **Leaves（LeavesMC）与 Purpur 同属 Paper 分支**，其加载器在缺少 `leaves-plugin.json` 时回退到 `paper-plugin.yml`，故 ReportDesk 通过现有的 `paper-plugin.yml` 即可在 Leaves 上正常加载与运行，无需额外的描述符；Leaves 的可选首级描述符 `leaves-plugin.json`（支持 Mixin / AccessWidener 等）不在本次范围内，见 ROADMAP 的「可选后续」
+  - 线程模型上 Leaves 与 Purpur 均为单线程 Paper 语义；Folia 专用（region-threaded）路径由 `com.reportdesk.util.TaskScheduler` 经 `getRegionScheduler` 反射探测自动开启/关闭，因此在 Leaves 上不会触发 region 违规
+  - 启动时会由 `com.reportdesk.util.ServerCoreDetector` 反射探测当前核心（Leaves / Folia / Purpur / Paper / Spigot，均无需编译期依赖）并在日志中报出，便于运维核对运行环境
+  - 插件 jar 内部打包（relocate 到 `com.reportdesk.libs.*`）Adventure/MiniMessage 与 Gson，聊天与 GUI 文本统一走 legacy 格式（`§` 颜色码），各核心上行为一致；lang 文件中没有 legacy 对应物的 MiniMessage 标签（如渐变、点击/悬停）在 Spigot 上降级为纯文本
+  - 主线程判定由 `com.reportdesk.util.PrimaryThread` 反射适配（Paper/Folia 的 `Bukkit.isPrimaryThread()`，Spigot 的 `CraftScheduler.isPrimaryThread()`），聊天输入监听使用各核心共有的 `AsyncPlayerChatEvent`
   - 运行时 CommandMap 兜底，别名 `rdreport` / `jb` / `reportdesk` / `rd` 在各核心均有效
 
 ## 指令与权限
