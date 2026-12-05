@@ -1379,6 +1379,7 @@ body[data-theme="light"] .risk-row:hover{background:var(--hover);}
         </button>
       </div>
       <p class="login-err" id="loginErr">账户名或密码错误，请重试</p>
+      <div id="turnstileWidget"></div>
       <button type="submit" class="login-btn" id="loginBtn">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/></svg>
         登 录
@@ -2116,6 +2117,48 @@ const slaHours = prio => cfgNum(`reports.priority.sla-hours.${prio}`) || 24;
 /* ---------------- 会话 ---------------- */
 let currentUser = null;
 let authed = false;
+
+/* ---------------- Cloudflare Turnstile（可选登录护栏，默认关闭） ----------------
+ * 服务端未开启（/api/turnstile 返回 enabled:false）时 TURNSTILE.enabled 保持 false，
+ * 登录流程与旧版完全一致。开启后页面动态加载 widget，登录提交时附带 token，
+ * 服务端再做 fail-closed 校验。 */
+const TURNSTILE = { enabled: false, siteKey: '', widgetId: null };
+
+async function probeTurnstile() {
+  try {
+    const res = await fetch('/api/turnstile', { method: 'GET' });
+    if (!res.ok) return;
+    const data = await res.json();
+    TURNSTILE.enabled = !!(data && data.enabled && data.siteKey);
+    TURNSTILE.siteKey = TURNSTILE.enabled ? data.siteKey : '';
+    if (TURNSTILE.enabled) renderTurnstile();
+  } catch (_) { /* 探测失败按未开启处理，不阻塞登录 */ }
+}
+
+function renderTurnstile() {
+  if (!TURNSTILE.siteKey || TURNSTILE.widgetId !== null) return;
+  if (typeof window.turnstile !== 'undefined') {
+    try { TURNSTILE.widgetId = window.turnstile.render('#turnstileWidget', { sitekey: TURNSTILE.siteKey }); return; }
+    catch (_) { return; }
+  }
+  const s = document.createElement('script');
+  s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
+  s.async = true;
+  s.defer = true;
+  s.onload = () => {
+    try { TURNSTILE.widgetId = window.turnstile.render('#turnstileWidget', { sitekey: TURNSTILE.siteKey }); }
+    catch (_) { /* widget 渲染失败时 doLogin 会提示先完成验证 */ }
+  };
+  document.head.appendChild(s);
+}
+
+function turnstileToken() {
+  if (!TURNSTILE.enabled || TURNSTILE.widgetId === null) return '';
+  try {
+    const t = window.turnstile.getResponse(TURNSTILE.widgetId);
+    return t || '';
+  } catch (_) { return ''; }
+}
 
 function can(perm){
   return !!(currentUser && currentUser.perms && currentUser.perms[perm]);
@@ -3448,7 +3491,13 @@ async function doLogin(e) {
   err.classList.remove('show');
   $('#loginBtn').disabled = true;
   try {
-    const res = await api('/api/login', { method: 'POST', body: { username: u, password: p } });
+    const bodyPayload = { username: u, password: p };
+    if (TURNSTILE.enabled) {
+      const ts = turnstileToken();
+      if (!ts) { err.textContent = '请先完成下方人机验证'; err.classList.add('show'); return; }
+      bodyPayload.turnstileToken = ts;
+    }
+    const res = await api('/api/login', { method: 'POST', body: bodyPayload });
     token = res.token;
     localStorage.setItem('reportdesk.token', token);
     authed = true;
@@ -3461,8 +3510,9 @@ async function doLogin(e) {
     switchView('dashboard');
     startSse();
   } catch (_) {
-    err.textContent = '账户名或密码错误，或登录尝试过于频繁';
+    err.textContent = '账户名或密码错误，或人机验证未通过，或登录尝试过于频繁';
     err.classList.add('show');
+    if (TURNSTILE.enabled && typeof window.turnstile !== 'undefined') window.turnstile.reset();
   } finally { $('#loginBtn').disabled = false; }
 }
 function forceLogout() {
@@ -3840,6 +3890,7 @@ function handleDetailAction(act){
 async function init(){
   applyTheme();
   bind();
+  probeTurnstile();
   const saved = localStorage.getItem('reportdesk.token');
   if (saved) {
     token = saved;

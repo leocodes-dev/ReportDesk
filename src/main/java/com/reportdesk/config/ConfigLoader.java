@@ -499,6 +499,17 @@ public final class ConfigLoader {
       accounts.add(new WebAccount(username, hash, permissions));
     }
 
+    boolean turnstileEnabled = bool(section, "turnstile-enabled", false);
+    String turnstileSiteKey = string(section, "turnstile-site-key", "").trim();
+    String turnstileSecretKey = string(section, "turnstile-secret-key", "").trim();
+
+    if (turnstileEnabled
+        && turnstileSiteKey.isEmpty()
+        && turnstileSecretKey.isEmpty()) {
+      warn("web-api.turnstile-enabled is true but no turnstile-site-key/turnstile-secret-key set; disabling Turnstile protection");
+      turnstileEnabled = false;
+    }
+
     return new WebApiConfig(
         enabled,
         bind,
@@ -512,7 +523,10 @@ public final class ConfigLoader {
         integer(section, "snapshot-limit", 1_000, 1, 20_000),
         bool(section, "sse-enabled", true),
         integer(section, "sse-heartbeat-seconds", 25, 5, 300),
-        integer(section, "max-sse-clients", 25, 1, 200));
+        integer(section, "max-sse-clients", 25, 1, 200),
+        turnstileEnabled,
+        turnstileSiteKey,
+        turnstileSecretKey);
   }
 
   private boolean validBindAddress(String value) {

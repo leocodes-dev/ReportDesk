@@ -43,6 +43,9 @@ import java.util.Set;
  * @param sseEnabled server-sent event stream switch
  * @param sseHeartbeatSeconds SSE heartbeat interval
  * @param maxSseClients maximum simultaneous SSE connections
+ * @param turnstileEnabled whether Cloudflare Turnstile login protection is enforced
+ * @param turnstileSiteKey public Turnstile site key rendered by the browser widget
+ * @param turnstileSecretKey private Turnstile secret used to verify tokens server-side
  */
 public record WebApiConfig(
     boolean enabled,
@@ -57,7 +60,10 @@ public record WebApiConfig(
     int snapshotLimit,
     boolean sseEnabled,
     int sseHeartbeatSeconds,
-    int maxSseClients) {
+    int maxSseClients,
+    boolean turnstileEnabled,
+    String turnstileSiteKey,
+    String turnstileSecretKey) {
 
   /** Permission keys accepted from config.yml and echoed to the browser. */
   public static final Set<String> VALID_PERMISSIONS =
@@ -79,11 +85,30 @@ public record WebApiConfig(
     snapshotLimit = clamp(snapshotLimit, 1, 20_000, 1_000);
     sseHeartbeatSeconds = clamp(sseHeartbeatSeconds, 5, 300, 25);
     maxSseClients = clamp(maxSseClients, 1, 200, 25);
+    // The public site key is only ever shown to the browser; the private secret is
+    // used solely for the server-side verify call. Both are trimmed and null-safe.
+    turnstileSiteKey = turnstileSiteKey == null ? "" : turnstileSiteKey.trim();
+    turnstileSecretKey = turnstileSecretKey == null ? "" : turnstileSecretKey.trim();
   }
 
   public static WebApiConfig disabled() {
     return new WebApiConfig(
-        false, "127.0.0.1", 8888, List.of(), 480, 120, 10, 65_536, 20, 1_000, false, 25, 25);
+        false,
+        "127.0.0.1",
+        8888,
+        List.of(),
+        480,
+        120,
+        10,
+        65_536,
+        20,
+        1_000,
+        false,
+        25,
+        25,
+        false,
+        "",
+        "");
   }
 
   private static int clamp(int value, int min, int max, int fallback) {

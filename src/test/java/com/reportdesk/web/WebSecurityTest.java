@@ -52,7 +52,45 @@ class WebSecurityTest {
         1_000,
         true,
         25,
-        maxSseClients);
+        maxSseClients,
+        false,
+        "",
+        "");
+  }
+
+  @Test
+  void turnstileIsDisabledByDefault() {
+    WebApiConfig config = config(25);
+    assertEquals(false, config.turnstileEnabled());
+    assertEquals("", config.turnstileSiteKey());
+    assertEquals("", config.turnstileSecretKey());
+  }
+
+  @Test
+  void turnstileKeysAreTrimmedAndNullSafe() {
+    WebAccount account =
+        new WebAccount("admin", WebAuth.digest("pw"), Set.of("admin", "evidence"));
+    WebApiConfig config =
+        new WebApiConfig(
+            true,
+            "127.0.0.1",
+            8888,
+            List.of(account),
+            480,
+            120,
+            10,
+            65_536,
+            20,
+            1_000,
+            true,
+            25,
+            25,
+            true,
+            "  SITE_KEY  ",
+            "  SECRET_KEY  ");
+    assertEquals(true, config.turnstileEnabled());
+    assertEquals("SITE_KEY", config.turnstileSiteKey());
+    assertEquals("SECRET_KEY", config.turnstileSecretKey());
   }
 
   @Test

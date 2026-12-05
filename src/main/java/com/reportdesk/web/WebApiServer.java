@@ -40,7 +40,12 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -99,6 +104,9 @@ public final class WebApiServer {
 
   private volatile byte[] indexBytes;
 
+  /** Dedicated HTTP client for the optional server-side Cloudflare Turnstile verify call. */
+  private final HttpClient turnstileClient;
+
   private final Listener listener = new Listener();
 
   public WebApiServer(ReportDeskPlugin plugin, WebApiConfig config) {
@@ -106,6 +114,8 @@ public final class WebApiServer {
     this.config = config;
     this.auth = new WebAuth(config);
     this.sse = new WebSseHub(plugin::warning);
+    this.turnstileClient =
+        HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     // Each SSE connection occupies its handler thread until the browser disconnects, so the
     // request pool must be able to grow beyond the number of simultaneous streams.
     this.workers =
@@ -254,6 +264,16 @@ public final class WebApiServer {
     try {
       if ("/api/login".equals(path) && "POST".equals(method)) {
         doLogin(exchange);
+        return;
+      }
+
+      if ("/api/turnstile".equals(path) && "GET".equals(method)) {
+        sendJson(
+            exchange,
+            200,
+            Map.of(
+                "enabled", config.turnstileEnabled(),
+                "siteKey", config.turnstileSiteKey()));
         return;
       }
 
@@ -606,7 +626,19 @@ public final class WebApiServer {
     JsonObject body = body(exchange);
     String username = string(body, "username");
     String password = string(body, "password");
+    String turnstileToken = string(body, "turnstileToken");
     String remote = exchange.getRemoteAddress().getAddress().getHostAddress();
+
+    // Optional Cloudflare Turnstile guard. When enabled, a valid human-proof token is required
+    // before credentials are even checked; verification is fail-closed, so any error or a missing
+    // secret blocks the login. When disabled (the default) this whole path is skipped and login
+    // behaves exactly as before.
+    if (config.turnstileEnabled()) {
+      if (!verifyTurnstile(turnstileToken, remote)) {
+        sendJson(exchange, 403, Map.of("error", "turnstile_required"));
+        return;
+      }
+    }
 
     WebAuth.LoginResponse outcome = auth.login(username, password, remote);
 
@@ -631,6 +663,56 @@ public final class WebApiServer {
     response.put("username", session == null ? username : session.username());
     response.put("permissions", session == null ? Set.of() : session.permissions());
     sendJson(exchange, 200, response);
+  }
+
+  /**
+   * Server-side Cloudflare Turnstile verification. Fail-closed: a blank secret, a network error, a
+   * non-200 response or a {@code success != true} body all reject the login. Only called when
+   * {@code turnstileEnabled} is true.
+   */
+  private boolean verifyTurnstile(String responseToken, String remoteIp) {
+    String secret = config.turnstileSecretKey();
+    if (secret.isBlank()) {
+      plugin.getLogger().warning("[web-api] turnstile enabled but secret-key is empty; rejecting login");
+      return false;
+    }
+    if (responseToken == null || responseToken.isBlank()) {
+      return false;
+    }
+    try {
+      StringBuilder form =
+          new StringBuilder("response=").append(encodeForm(responseToken)).append("&secret=").append(encodeForm(secret));
+      if (remoteIp != null && !remoteIp.isBlank() && !"0:0:0:0:0:0:0:1".equals(remoteIp) && !"127.0.0.1".equals(remoteIp)) {
+        form.append("&remoteip=").append(encodeForm(remoteIp));
+      }
+      HttpRequest request =
+          HttpRequest.newBuilder()
+              .uri(URI.create("https://challenges.cloudflare.com/turnstile/v0/siteverify"))
+              .timeout(Duration.ofSeconds(6))
+              .header("Content-Type", "application/x-www-form-urlencoded")
+              .POST(HttpRequest.BodyPublishers.ofString(form.toString()))
+              .build();
+      HttpResponse<String> reply =
+          turnstileClient.send(request, HttpResponse.BodyHandlers.ofString());
+      if (reply.statusCode() != 200) {
+        plugin.getLogger().warning("[web-api] turnstile verify returned HTTP " + reply.statusCode());
+        return false;
+      }
+      JsonObject parsed = JsonParser.parseString(reply.body()).getAsJsonObject();
+      return parsed.has("success") && parsed.get("success").getAsBoolean();
+    } catch (Exception exception) {
+      plugin.getLogger().warning("[web-api] turnstile verify failed: " + exception.getMessage());
+      return false;
+    }
+  }
+
+  /** URL-encodes a single form value without pulling in a URL-encoded-form helper. */
+  private static String encodeForm(String value) {
+    try {
+      return java.net.URLEncoder.encode(value, StandardCharsets.UTF_8);
+    } catch (RuntimeException exception) {
+      return value == null ? "" : value;
+    }
   }
 
   // -------------------------------------------------------------------
@@ -1393,6 +1475,28 @@ public final class WebApiServer {
     sendBytes(exchange, status, "application/json; charset=utf-8", json.getBytes(StandardCharsets.UTF_8));
   }
 
+  private String contentSecurityPolicy() {
+    String scriptSrc = "script-src 'unsafe-inline' 'self'";
+    String connectSrc = "connect-src 'self'";
+    String frameSrc = "";
+    if (config.turnstileEnabled()) {
+      // The Cloudflare Turnstile widget loads its script, makes verify calls, and embeds an
+      // iframe; allow that origin on script-src / connect-src / frame-src only while the guard
+      // is on.
+      scriptSrc = "script-src 'unsafe-inline' 'self' https://challenges.cloudflare.com";
+      connectSrc = "connect-src 'self' https://challenges.cloudflare.com";
+      frameSrc = "frame-src https://challenges.cloudflare.com; ";
+    }
+    return "default-src 'self'; "
+        + scriptSrc
+        + "; style-src 'unsafe-inline' 'self'; "
+        + "img-src 'self' data:; "
+        + connectSrc
+        + "; "
+        + frameSrc
+        + "frame-ancestors 'none'";
+  }
+
   private void sendBytes(HttpExchange exchange, int status, String contentType, byte[] bytes)
       throws IOException {
     exchange.getResponseHeaders().set("Content-Type", contentType);
@@ -1400,12 +1504,7 @@ public final class WebApiServer {
     exchange.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
     exchange.getResponseHeaders().set("X-Frame-Options", "DENY");
     exchange.getResponseHeaders().set("Referrer-Policy", "no-referrer");
-    exchange
-        .getResponseHeaders()
-        .set(
-            "Content-Security-Policy",
-            "default-src 'self'; script-src 'unsafe-inline' 'self'; style-src 'unsafe-inline' 'self'; "
-                + "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'");
+    exchange.getResponseHeaders().set("Content-Security-Policy", contentSecurityPolicy());
     exchange.sendResponseHeaders(status, bytes.length);
     try (var out = exchange.getResponseBody()) {
       out.write(bytes);

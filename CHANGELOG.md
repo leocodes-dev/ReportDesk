@@ -11,6 +11,31 @@
 
 ### 1.3.0 更新一览（2026-11-21，持续更新中）
 
+### 删除开发笔记文件 + Web 后台可选 Cloudflare Turnstile 登录护栏（清理 / 安全，2026-12-05）
+
+ReportDesk 1.0.0（未发布）移除了仓库中三个开发期笔记文件（`LEAVES_SUPPORT_TODO.md`、`POST_PROCESS_GUI_TODO.md`、`PRESET_PERF_TODO.md`），它们不影响打包产物（jar 仅含 config/lang/web 资源与代码）。同时为内置网页管理后台新增一项默认关闭的登录护栏：可选的 Cloudflare Turnstile 人机验证。开启后，登录页动态加载 Turnstile 小部件，登录请求必须附带有效的人机验证 token，服务端会向 `challenges.cloudflare.com` 复核并在复核失败或网络异常时一律拒绝（fail-closed）；默认关闭时登录行为与旧版完全一致，前端也不会加载任何外部脚本，CSP 仅在开启时才放行 Cloudflare 域。
+
+ReportDesk 1.0.0 (unreleased) removes three development-note files from the repository (`LEAVES_SUPPORT_TODO.md`, `POST_PROCESS_GUI_TODO.md`, `PRESET_PERF_TODO.md`); none of them affect the shipped jar. It also adds an opt-in login guard for the built-in web console: Cloudflare Turnstile human verification. When enabled, the login page loads the Turnstile widget and every login must carry a valid token, which the server re-verifies against `challenges.cloudflare.com` and rejects fail-closed on any verification error or network failure. When disabled (the default) the login flow is identical to before and no external script is loaded; the CSP only opens up Cloudflare origins while the guard is on.
+
+**清理**
+- 删除仓库根目录的 `LEAVES_SUPPORT_TODO.md`、`POST_PROCESS_GUI_TODO.md`、`PRESET_PERF_TODO.md` 三个开发笔记文件（不进 jar）。
+
+**新增**
+- `config.yml` 的 `web-api` 段新增 `turnstile-enabled`（默认 `false`）、`turnstile-site-key`、`turnstile-secret-key`。
+- `GET /api/turnstile` 公开端点，前端据此决定是否渲染人机验证小部件。
+- `WebSecurityTest` 新增 2 项测试：Turnstile 默认关闭、key 的 trim/null 归一化。
+
+**安全**
+- 开启 Turnstile 后，登录在服务端 fail-closed：secret 为空、复核非 200、`success!=true` 或网络异常均拒绝；未通过人机验证直接返回 403。
+- CSP 仅在开启时放行 `https://challenges.cloudflare.com`（script/connect/frame-src），默认关闭时策略保持原样，不受放宽。
+- 该护栏为增强层，默认关闭；默认 `127.0.0.1` 回环部署建议保持关闭，仅面向公网/局域网防机器撞库时开启。
+
+**配置**
+- 无既有配置项被改动；三个新键默认值均为安全值（`false` / 空）。版本号保持 1.0.0。
+
+**测试**
+- `./gradlew test build` 全绿，新增 2 项 Turnstile 测试通过。
+
 ### 补齐 Folia region-thread 残留违规（兼容性，2026-12-05）
 
 ReportDesk 1.3.0（未发布）在已有 Folia 修复（F-1~F-7）基础上，补齐了三处仍会把实体操作留在全局线程、从而触发 Folia region 违规的调用点：GUI 详情页与玩家档案页的「传送到目标」按钮，以及通知层面向玩家实体的聊天消息发送。两处传送按钮过去直接 `player.teleport(target.getLocation())`，在目标处于其他 region 时读取位置并跨区传送；现在统一改为「目标 region 读取位置/在线状态 → 管理员 region 执行传送与反馈」的两跳路由，非 Folia 核心保持原同步行为不变。通知层过去在 `runSync`（Folia 即全局线程）任务内对举报人、被举报目标、全服广播、定向指派与关注者逐个 `sendMessage`；现新增 `playerMessage` / `playSoundForPlayer` 两个 region 感知辅助方法，Folia 上按玩家归属 region 路由、其余核心退化为同步直发，`sendStaff` / `playStaffSound` 同步收敛到这两条路径。`/reports tp` 的收尾改读预取的 `targetName` / 在线标志，避免在传送线程再读跨区目标实体。另将管理端与玩家端 Tab 补全的举报 ID 遍历由全量 `all()`（复制+排序）改为未排序的 `snapshot()`，按键开销降为线性。

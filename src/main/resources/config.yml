@@ -499,6 +499,22 @@ web-api:
   page-size: 20
   # 仪表盘/统计一次性拉取的最大举报数（防止大服一次性传输过多数据）。
   snapshot-limit: 1000
+
+  # ------------------------------------------------------------
+  # Cloudflare Turnstile 登录人机验证（默认关闭，增强层安全护栏）。
+  # 仅在面向公网/局域网、且需要防机器撞库时开启。开启后：
+  #   - 前端登录页动态渲染 Turnstile 小部件；
+  #   - 登录提交必须附带有效的人机验证 token；
+  #   - 服务端向 Cloudflare 复核，复核失败/网络异常一律拒绝（fail-closed）。
+  # 需要到 Cloudflare 控制台创建一个 Turnstile 站点获取 site-key / secret-key。
+  # 默认 127.0.0.1 回环部署建议保持关闭。
+  # ------------------------------------------------------------
+  turnstile-enabled: false
+  # 公开的 site key（浏览器渲染小部件用）。
+  turnstile-site-key: ''
+  # 私有 secret key（仅服务端校验 token 用，切勿外泄；开启后若留空，登录会 fail-closed 拒绝）。
+  turnstile-secret-key: ''
+
   # 浏览器账号。留空时自动生成临时管理员并打印到控制台。
   # 权限可选：admin, close, assign, delete, config, watch, evidence, maintenance
   accounts: {}
