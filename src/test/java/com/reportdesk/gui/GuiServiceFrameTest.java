@@ -115,6 +115,23 @@ class GuiServiceFrameTest {
   }
 
   @Test
+  void actionReservedCapacityKeepsTheBottomRowFree() {
+
+    // Paged content lists cap at the three interior rows of LIST_GRID (21 slots) so the bottom
+    // row can host the per-screen action buttons and the shared navigation bar.
+    assertEquals(21, GuiService.actionReservedListCapacity());
+
+    // ...which is exactly LIST_GRID's first three rows (indices 0..20) and stays clear of the
+    // action row (slots 37-43).
+    for (int index = 0; index < GuiService.actionReservedListCapacity(); index++) {
+
+      int slot = GuiService.listSlot(index);
+
+      assertTrue(slot < 37, "list slot " + slot + " must stay above the action row");
+    }
+  }
+
+  @Test
   void validMaterialNamesResolve() {
 
     assertEquals(

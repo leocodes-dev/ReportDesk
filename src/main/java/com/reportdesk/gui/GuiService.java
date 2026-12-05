@@ -339,7 +339,8 @@ public final class GuiService {
 
     FlowState flow = flow(player);
 
-    int pageSize = plugin.config().reports().guiPageSize();
+    int pageSize =
+        Math.min(plugin.config().reports().guiPageSize(), actionReservedListCapacity());
 
     String query = flow.query.toLowerCase(Locale.ROOT);
 
@@ -370,14 +371,16 @@ public final class GuiService {
 
     Inventory inventory = create(holder, MessageKeys.REPORT_MENU_TITLE_PLAYERS, Map.of());
 
-    int slot = 0;
+    int index = 0;
 
     for (String name : page.items()) {
 
-      if (slot >= pageSize) {
+      if (index >= pageSize) {
 
         break;
       }
+
+      int slot = listSlot(index);
 
       holder.putValue(slot, name);
 
@@ -398,7 +401,7 @@ public final class GuiService {
                           "online",
                           String.valueOf(Bukkit.getOnlinePlayers().size())))));
 
-      slot++;
+      index++;
     }
 
     if (page.items().isEmpty()) {
@@ -448,9 +451,10 @@ public final class GuiService {
 
     Inventory inventory = create(holder, MessageKeys.REPORT_MENU_TITLE_CATEGORIES, Map.of());
 
-    int pageSize = plugin.config().reports().guiPageSize();
+    int pageSize =
+        Math.min(plugin.config().reports().guiPageSize(), actionReservedListCapacity());
 
-    int slot = 0;
+    int index = 0;
 
     for (ReportCategory category :
         plugin.config().categories().stream()
@@ -461,10 +465,12 @@ public final class GuiService {
                     .thenComparing(ReportCategory::id))
             .toList()) {
 
-      if (slot >= pageSize) {
+      if (index >= pageSize) {
 
         break;
       }
+
+      int slot = listSlot(index);
 
       holder.putValue(slot, category.id());
 
@@ -487,7 +493,7 @@ public final class GuiService {
                   .render(plugin.categoryDisplay(category.id()), Map.of()),
               lore));
 
-      slot++;
+      index++;
     }
 
     backButton(inventory);
@@ -552,7 +558,8 @@ public final class GuiService {
       return;
     }
 
-    int pageSize = plugin.config().reports().guiPageSize();
+    int pageSize =
+        Math.min(plugin.config().reports().guiPageSize(), actionReservedListCapacity());
 
     Page<ChatSample> page = Page.of(flow.chatSamples, requestedPage, pageSize);
 
@@ -567,20 +574,22 @@ public final class GuiService {
 
     int base = (page.page() - 1) * pageSize;
 
-    int slot = 0;
+    int position = 0;
 
     for (ChatSample sample : page.items()) {
 
-      if (slot >= pageSize) {
+      if (position >= pageSize) {
 
         break;
       }
 
-      int index = base + slot;
+      int slot = listSlot(position);
 
-      boolean selected = flow.selectedChat.contains(index);
+      int sampleIndex = base + position;
 
-      holder.putValue(slot, String.valueOf(index));
+      boolean selected = flow.selectedChat.contains(sampleIndex);
+
+      holder.putValue(slot, String.valueOf(sampleIndex));
 
       Map<String, String> placeholders =
           Map.of(
@@ -602,7 +611,7 @@ public final class GuiService {
               plugin.messages().component(MessageKeys.REPORT_CHAT_ITEM_NAME, placeholders),
               plugin.messages().components(MessageKeys.REPORT_CHAT_ITEM_LORE, placeholders)));
 
-      slot++;
+      position++;
     }
 
     if (page.items().isEmpty()) {
@@ -793,8 +802,10 @@ public final class GuiService {
 
     Inventory inventory = create(holder, MessageKeys.REPORT_MENU_TITLE_CONFIRM, Map.of());
 
-    // Overview strip: target, category and detail cards across the top row so
-    // the whole submission is visible at a glance before the action row.
+    // Overview strip: the target / category / detail (and, in the chat flow, the
+    // chat + edit) cards sit centered in the card body so the framed top border and
+    // its corner bevels stay clean; the whole submission is still visible at a
+    // glance above the action row.
     boolean targetOnline = Bukkit.getPlayerExact(flow.target) != null;
 
     List<String> targetLore =
@@ -805,7 +816,7 @@ public final class GuiService {
     targetLore.add(plugin.messages().component(targetOnline ? MessageKeys.ADMIN_GUI_ONLINE : MessageKeys.ADMIN_GUI_OFFLINE));
 
     inventory.setItem(
-        0,
+        20,
         item(
             Material.PLAYER_HEAD,
             plugin.messages().component(MessageKeys.REPORT_PLAYER_ITEM_NAME, Map.of("player", flow.target)),
@@ -825,7 +836,7 @@ public final class GuiService {
                                 "other", "Other", "PAPER", List.of(), true, 0, List.of())));
 
     inventory.setItem(
-        2,
+        22,
         item(
             material(category.icon(), Material.PAPER),
             plugin
@@ -852,7 +863,7 @@ public final class GuiService {
               .component(MessageKeys.REPORT_CONFIRM_DETAIL, Map.of("detail", flow.detail)));
     }
 
-    inventory.setItem(4, item(Material.BOOK, component(MessageKeys.GENERAL_DETAIL), detailLore));
+    inventory.setItem(24, item(Material.BOOK, component(MessageKeys.GENERAL_DETAIL), detailLore));
 
     if (flow.chatFlow) {
 
@@ -881,7 +892,7 @@ public final class GuiService {
       }
 
       inventory.setItem(
-          6,
+          28,
           item(
               Material.WRITTEN_BOOK,
               plugin
@@ -892,7 +903,7 @@ public final class GuiService {
               chatLore));
 
       inventory.setItem(
-          8,
+          30,
           item(
               Material.PAPER,
               component(MessageKeys.REPORT_CONFIRM_CHAT_EDIT_NAME),
@@ -1443,14 +1454,14 @@ public final class GuiService {
     }
 
     inventory.setItem(
-        2,
+        18,
         item(
             priorityMaterial,
             plugin.messages().component(NotificationService.priorityKey(report.priority())),
             priorityLore));
 
     inventory.setItem(
-        4,
+        20,
         item(
             statusMaterial(report.status()),
             plugin.messages().component(MessageKeys.GUI_DETAIL_INFO_NAME, placeholders),
@@ -1492,7 +1503,7 @@ public final class GuiService {
                                     "total", placeholders.get("targetTotal"))))));
 
     inventory.setItem(
-        8,
+        22,
         item(
             Material.PLAYER_HEAD,
             plugin
@@ -1788,7 +1799,8 @@ public final class GuiService {
       return;
     }
 
-    int pageSize = plugin.config().reports().guiPageSize();
+    int pageSize =
+        Math.min(plugin.config().reports().guiPageSize(), actionReservedListCapacity());
 
     Page<ReportNote> page = Page.of(report.notes(), requestedPage, pageSize);
 
@@ -1798,14 +1810,16 @@ public final class GuiService {
     Inventory inventory =
         create(holder, MessageKeys.GUI_NOTES_TITLE, Map.of("id", String.valueOf(report.id())));
 
-    int slot = 0;
+    int index = 0;
 
     for (ReportNote note : page.items()) {
 
-      if (slot >= pageSize) {
+      if (index >= pageSize) {
 
         break;
       }
+
+      int slot = listSlot(index);
 
       Map<String, String> placeholders =
           Map.of(
@@ -1820,7 +1834,7 @@ public final class GuiService {
               plugin.messages().component(MessageKeys.GUI_NOTES_ITEM_NAME, placeholders),
               plugin.messages().components(MessageKeys.GUI_NOTES_ITEM_LORE, placeholders)));
 
-      slot++;
+      index++;
     }
 
     if (page.items().isEmpty()) {
@@ -1860,7 +1874,8 @@ public final class GuiService {
       return;
     }
 
-    int pageSize = plugin.config().reports().guiPageSize();
+    int pageSize =
+        Math.min(plugin.config().reports().guiPageSize(), actionReservedListCapacity());
 
     Page<ReportReply> page = Page.of(report.replies(), requestedPage, pageSize);
 
@@ -1874,14 +1889,16 @@ public final class GuiService {
 
     Inventory inventory = create(holder, MessageKeys.GUI_REPLIES_TITLE, title);
 
-    int slot = 0;
+    int index = 0;
 
     for (ReportReply reply : page.items()) {
 
-      if (slot >= pageSize) {
+      if (index >= pageSize) {
 
         break;
       }
+
+      int slot = listSlot(index);
 
       Map<String, String> placeholders =
           Map.of(
@@ -1903,7 +1920,7 @@ public final class GuiService {
               plugin.messages().component(MessageKeys.GUI_REPLIES_ITEM_NAME, placeholders),
               plugin.messages().components(MessageKeys.GUI_REPLIES_ITEM_LORE, placeholders)));
 
-      slot++;
+      index++;
     }
 
     if (page.items().isEmpty()) {
@@ -2338,7 +2355,8 @@ public final class GuiService {
   private void renderChatReview(
       Player player, Report report, ChatReviewState state, int requestedPage) {
 
-    int pageSize = plugin.config().reports().guiPageSize();
+    int pageSize =
+        Math.min(plugin.config().reports().guiPageSize(), actionReservedListCapacity());
 
     Page<ChatSample> page = Page.of(state.samples, requestedPage, pageSize);
 
@@ -2367,14 +2385,16 @@ public final class GuiService {
             plugin.messages().component(MessageKeys.ADMIN_GUI_CHAT_SUMMARY_NAME, summary),
             plugin.messages().components(MessageKeys.ADMIN_GUI_CHAT_SUMMARY_LORE, summary)));
 
-    int slot = 0;
+    int index = 0;
 
     for (ChatSample sample : page.items()) {
 
-      if (slot >= pageSize) {
+      if (index >= pageSize) {
 
         break;
       }
+
+      int slot = listSlot(index);
 
       boolean selected = ChatSelectionSupport.isSelected(report.chatSelections(), sample);
 
@@ -2403,7 +2423,7 @@ public final class GuiService {
                           : MessageKeys.ADMIN_GUI_CHAT_ITEM_LORE,
                       placeholders)));
 
-      slot++;
+      index++;
     }
 
     if (page.items().isEmpty()) {
@@ -3035,7 +3055,8 @@ public final class GuiService {
       return;
     }
 
-    int pageSize = plugin.config().reports().guiPageSize();
+    int pageSize =
+        Math.min(plugin.config().reports().guiPageSize(), actionReservedListCapacity());
 
     Page<ReportReply> page = Page.of(report.replies(), requestedPage, pageSize);
 
@@ -3048,14 +3069,16 @@ public final class GuiService {
             MessageKeys.GUI_HISTORY_REPLIES_TITLE,
             Map.of("id", String.valueOf(report.id()), "target", report.targetName()));
 
-    int slot = 0;
+    int index = 0;
 
     for (ReportReply reply : page.items()) {
 
-      if (slot >= pageSize) {
+      if (index >= pageSize) {
 
         break;
       }
+
+      int slot = listSlot(index);
 
       Map<String, String> placeholders =
           Map.of(
@@ -3077,7 +3100,7 @@ public final class GuiService {
               plugin.messages().component(MessageKeys.GUI_REPLIES_ITEM_NAME, placeholders),
               plugin.messages().components(MessageKeys.GUI_REPLIES_ITEM_LORE, placeholders)));
 
-      slot++;
+      index++;
     }
 
     if (page.items().isEmpty()) {
@@ -3356,7 +3379,7 @@ public final class GuiService {
     FlowState flow = flow(player);
 
     switch (slot) {
-      case 8 -> {
+      case 30 -> {
         if (flow.chatFlow) {
 
           play(player, plugin.config().gui().soundClick());
@@ -4857,6 +4880,21 @@ public final class GuiService {
   static int listSlot(int index) {
 
     return LIST_GRID[Math.max(0, Math.min(index, LIST_GRID.length - 1))];
+  }
+
+  /**
+   * Page size for paged lists that keep the card's bottom row free. {@link #LIST_GRID} is a 7x4
+   * grid (28 slots); its last row (slots 37-43) is where the per-screen action buttons and the
+   * shared navigation bar live, so paged content lists reserve those slots and cap at the first
+   * three rows (21 slots). This keeps the framed card layout identical on every paged screen
+   * instead of content spilling onto the action row.
+   */
+  private static final int ACTION_RESERVED_LIST_CAPACITY = 21;
+
+  /** Paged-list page size when the bottom row is reserved for action buttons. */
+  static int actionReservedListCapacity() {
+
+    return ACTION_RESERVED_LIST_CAPACITY;
   }
 
   void backButton(Inventory inventory) {

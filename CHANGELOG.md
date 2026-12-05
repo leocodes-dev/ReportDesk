@@ -23,9 +23,11 @@ ReportDesk 1.3.0 (unreleased) upgrades the GUI panel visuals: the previously uni
 
 **优化**
 - 抽出三个纯函数便于单测与复用：`GuiService#isFrameCorner(slot)`（判定四个外角）、`GuiService#isFrameBorder(slot)`（判定外圈）与 `GuiService#safeMaterial(name, fallback)`（材质名解析，非法/空安全回退）；`fill` 按「角 → 边 → 内部」三层最特化优先取材质，并按当前配置解析、缓存三个边框材质。
+- 排版统一：7 个玩家侧分页列表（选玩家 / 选分类 / 选聊天 / 备注 / 对话 / 管理员聊天审阅 / 历史对话）过去从 0 号格起排、会顶穿卡片顶边框，现统一走 `listSlot` 进入卡片内的 7×4 网格，并用新helper `GuiService#actionReservedListCapacity`（取前 3 行 = 21 格）给分页大小封顶，让底行空出来放各屏操作按钮与导航条；卡片框顶边与四角高光在所有分页屏都保持干净。
+- 详情/确认屏重排：举报详情「优先级/状态/目标」三卡、确认页「目标/分类/详情/聊天/编辑」概览条从顶边框行（0/2/4/6/8）移到卡片内（18/20/22 与 20/22/24/28/30），避免盖住新加的顶边与四角高光；`clickConfirm` 的聊天编辑按钮随卡位由 8 号格同步改为 30 号格。
 
 **测试**
-- 新增 `GuiServiceFrameTest`（8 项）：覆盖 54 格首/末行与中间行首末列的外圈判定、内部槽位判定、四个外角的高光判定（含「角必为边、边未必为角」的层级关系），以及材质名解析与空白/非法名回退。全量 `./gradlew test build` 通过（327 项）。
+- 新增 `GuiServiceFrameTest`（9 项）：覆盖 54 格首/末行与中间行首末列的外圈判定、内部槽位判定、四个外角的高光判定（含「角必为边、边未必为角」的层级关系）、`actionReservedListCapacity` 保证底行不被列表项占用，以及材质名解析与空白/非法名回退。全量 `./gradlew test build` 通过（328 项）。
 
 **配置**
 - `config.yml` 的 `gui:` 段新增 `frame-border-material`、`frame-panel-material`、`frame-corner-material` 三项并附中文注释；`zh_CN`/`en_US` 补全对应的 config-label 与 config-desc。
