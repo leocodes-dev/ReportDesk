@@ -269,6 +269,7 @@ gui:
   detail-detail-name: '<white>Detalhes'
   detail-detail-lore:
     - '<gray>%detail%'
+  action-wrong-state: '<gray>Indisponível no estado atual da denúncia'
   detail-claim-name: '<aqua>Assumir denúncia'
   detail-claim-lore:
     - '<gray>Marca esta denúncia como assumida'

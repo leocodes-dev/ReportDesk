@@ -269,6 +269,7 @@ gui:
   detail-detail-name: '<white>Szczegóły'
   detail-detail-lore:
     - '<gray>%detail%'
+  action-wrong-state: '<gray>Niedostępne w obecnym stanie zgłoszenia'
   detail-claim-name: '<aqua>Przejmij zgłoszenie'
   detail-claim-lore:
     - '<gray>Oznacz to zgłoszenie jako przejęte'

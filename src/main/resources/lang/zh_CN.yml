@@ -269,6 +269,7 @@ gui:
   detail-detail-name: '<white>举报详情'
   detail-detail-lore:
     - '<gray>%detail%'
+  action-wrong-state: '<gray>当前举报状态下不可用'
   detail-claim-name: '<aqua>受理举报'
   detail-claim-lore:
     - '<gray>将举报标记为已受理'

@@ -269,6 +269,7 @@ gui:
   detail-detail-name: '<white>Details'
   detail-detail-lore:
     - '<gray>%detail%'
+  action-wrong-state: '<gray>Not available in the current report state'
   detail-claim-name: '<aqua>Claim report'
   detail-claim-lore:
     - '<gray>Mark this report as claimed'

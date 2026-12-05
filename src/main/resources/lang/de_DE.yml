@@ -269,6 +269,7 @@ gui:
   detail-detail-name: '<white>Details'
   detail-detail-lore:
     - '<gray>%detail%'
+  action-wrong-state: '<gray>Im aktuellen Meldungsstatus nicht verfügbar'
   detail-claim-name: '<aqua>Meldung übernehmen'
   detail-claim-lore:
     - '<gray>Diese Meldung als übernommen markieren'

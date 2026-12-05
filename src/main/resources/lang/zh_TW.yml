@@ -269,6 +269,7 @@ gui:
   detail-detail-name: '<white>詳情'
   detail-detail-lore:
     - '<gray>%detail%'
+  action-wrong-state: '<gray>目前舉報狀態下不可用'
   detail-claim-name: '<aqua>接手此檢舉'
   detail-claim-lore:
     - '<gray>將此檢舉標記為已接手'

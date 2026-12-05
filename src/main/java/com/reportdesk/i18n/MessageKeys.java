@@ -444,6 +444,8 @@ public final class MessageKeys {
 
   public static final String GUI_DETAIL_DETAIL_LORE = "gui.detail-detail-lore";
 
+  public static final String GUI_ACTION_WRONG_STATE = "gui.action-wrong-state";
+
   public static final String GUI_DETAIL_CLAIM_NAME = "gui.detail-claim-name";
 
   public static final String GUI_DETAIL_CLAIM_LORE = "gui.detail-claim-lore";

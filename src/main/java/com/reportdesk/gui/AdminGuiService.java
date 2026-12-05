@@ -260,7 +260,9 @@ public final class AdminGuiService {
 
     placeholders.put("closed", String.valueOf(stats.closed()));
 
-    placeholders.put("overdue", String.valueOf(overdueCount(snapshot)));
+    int overdue = overdueCount(snapshot);
+
+    placeholders.put("overdue", String.valueOf(overdue));
 
     placeholders.put(
         "watching", String.valueOf(plugin.watchlist().watchedBy(player.getUniqueId()).size()));
@@ -294,17 +296,19 @@ public final class AdminGuiService {
 
     inventory.setItem(
         HUB_REPORTS,
-        gui.item(
+        gui.accentItem(
             Material.CHEST,
             messages().component(MessageKeys.ADMIN_GUI_HUB_REPORTS_NAME, placeholders),
-            messages().components(MessageKeys.ADMIN_GUI_HUB_REPORTS_LORE, placeholders)));
+            messages().components(MessageKeys.ADMIN_GUI_HUB_REPORTS_LORE, placeholders),
+            stats.open() > 0 ? GuiService.Accent.PRIMARY : GuiService.Accent.NONE));
 
     inventory.setItem(
         HUB_NEXT,
-        gui.item(
+        gui.accentItem(
             Material.SPECTRAL_ARROW,
             messages().component(MessageKeys.ADMIN_GUI_HUB_NEXT_NAME, placeholders),
-            messages().components(MessageKeys.ADMIN_GUI_HUB_NEXT_LORE, placeholders)));
+            messages().components(MessageKeys.ADMIN_GUI_HUB_NEXT_LORE, placeholders),
+            overdue > 0 ? GuiService.Accent.PRIMARY : GuiService.Accent.NONE));
 
     inventory.setItem(
         HUB_PLAYERS,
@@ -332,12 +336,16 @@ public final class AdminGuiService {
 
     if (player.hasPermission("reportdesk.config")) {
 
+      boolean modified =
+          Integer.parseInt(String.valueOf(placeholders.get("config_modified"))) > 0;
+
       inventory.setItem(
           HUB_CONFIG,
-          gui.item(
+          gui.accentItem(
               Material.COMPARATOR,
               messages().component(MessageKeys.ADMIN_GUI_HUB_CONFIG_NAME, placeholders),
-              messages().components(MessageKeys.ADMIN_GUI_HUB_CONFIG_LORE, placeholders)));
+              messages().components(MessageKeys.ADMIN_GUI_HUB_CONFIG_LORE, placeholders),
+              modified ? GuiService.Accent.PRIMARY : GuiService.Accent.NONE));
     }
 
     inventory.setItem(

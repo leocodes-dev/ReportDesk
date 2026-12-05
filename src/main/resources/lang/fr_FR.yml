@@ -269,6 +269,7 @@ gui:
   detail-detail-name: '<white>Détails'
   detail-detail-lore:
     - '<gray>%detail%'
+  action-wrong-state: '<gray>Indisponible dans l''état actuel du signalement'
   detail-claim-name: '<aqua>Prendre en charge le signalement'
   detail-claim-lore:
     - '<gray>Marque ce signalement comme pris en charge'

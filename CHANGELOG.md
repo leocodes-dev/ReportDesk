@@ -44,6 +44,24 @@ ReportDesk 1.3.0 (unreleased) adds a built-in browser admin console: the plugin 
 **测试**
 - `./gradlew test build` 全绿；生成页通过 JavaScript 语法检查与 DOM 引用一致性检查；构建产物 `ReportDesk-1.0.0.jar` 已确认包含 `web/index.html` 与更新后的 `config.yml`。
 
+### 游戏内 GUI 面板优化（优化 / 体验，2026-12-05）
+
+ReportDesk 1.3.0（未发布）对游戏内 GUI 做了一轮覆盖管理主流程的体验优化。管理详情面板现在按举报状态与管理员权限实时判定每个操作是否可用：可执行的「受理 / 结案 / 下一个待处理」等主操作带统一的发光高亮，不可用的操作改为灰色物品并给出本地化原因（无权限、状态不符、目标离线、无待处理项），不再出现“看起来能点、点了才报错”的情况。管理 Hub 中「举报队列」在有未结举报时高亮，「快速处理」在有超时项时高亮，「配置中心」在有未保存改动时高亮；队列中紧急或超时条目同样获得高亮。举报提交确认页的「提交」、结案页的「成立」以及删除确认页的按钮也统一了视觉层级。动作可用性判定被提取为不依赖 Bukkit 的纯函数，并由 6 个新增单元测试覆盖；新增的一条提示文案已同步进全部 12 种语言。
+
+ReportDesk 1.3.0 (unreleased) applies a usability pass across the main in-game GUI flows. The report detail panel now derives every action's availability from the report state and the viewer's permissions: executable primary actions (claim / close / next open report) share a consistent glow, while unavailable actions become grey items with a localized reason (no permission, wrong state, target offline, no open reports) instead of looking clickable and only failing on click. In the admin hub, "reports" highlights when open reports exist, "quick next" highlights when anything is overdue, and "config" highlights when there are unsaved edits; urgent or overdue rows in the queue are highlighted too. The report submission confirm button, the RESOLVED verdict and the delete-confirmation buttons now follow the same visual hierarchy. The availability rule is extracted into a Bukkit-free pure function covered by six new unit tests, and the one new hint string is translated into all 12 bundled languages.
+
+**优化**
+- `GuiService` 新增统一按钮样式助手：主操作 / 危险操作带发光效果，不可用操作灰显；所有改动只影响物品的外观与 lore，不改变命令、权限与业务规则。
+- 管理详情面板按状态与权限渲染动作按钮：`claim` 仅 OPEN 可用，`release` 仅 CLAIMED 可用，`close` 仅未结案可用，`reopen` 仅已结案可用，`teleport` 需目标在线，删除与下一个按钮按各自条件灰显。
+- 管理 Hub 与举报队列增加“有工作要做”的视觉提示，管理员无需逐个打开面板确认。
+- 举报提交确认、结案与删除确认页的按钮采用同一视觉层级，降低误点风险。
+
+**i18n**
+- 新增 `gui.action-wrong-state`，同步进入全部 12 个 `lang/*.yml`；其余灰显原因复用既有的 `general.no-permission` / `general.target-offline` / `general.no-open-reports`。
+
+**测试**
+- 新增 `GuiServiceActionStateTest`（6 项），覆盖状态互斥、权限优先级、目标离线与无后续举报等分支；`./gradlew test build` 全绿，`MessagesTest` 的全键全语言校验通过。
+
 ### 游戏内配置覆盖补全 + 配置键索引 O(1)（配置 / 性能，2026-12-05）
 
 ReportDesk 1.3.0（未发布）补全了「config.yml 可改项 vs 游戏内可改项」的两处遗漏，并把在线配置编辑器的键查找从线性扫描优化为 O(1)。经逐项核对 `PluginConfig` / `ConfigLoader` 的全部可配置项与 `ConfigKeys` 注册表，确认 `bedrock-forms.enabled`（基岩版表单总开关）与 `post-process.max-per-command`（结案后一键处罚 / 奖励的单条模板长度上限）此前只存在于 config.yml、无法在 `/reports config set` 或管理 GUI 里热改，本批次将其注册为可热切换键并补齐 12 语言 `config-label` / `config-desc`（其中 `bedrock-forms` 成为首个带本地化的新 section）。同时 `ConfigKeys` 在类加载时预建「路径 → 键」与「区段 → 键组」两张索引，`find` / `sections` / `inSection` 由每次 O(n) 全表扫描降为 O(1)，键对象与语义完全不变；四类「结构项」（举报分类、处罚 / 奖励命令列表、违禁词）维持既有设计仅文件可编辑，不变。

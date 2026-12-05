@@ -269,6 +269,7 @@ gui:
   detail-detail-name: '<white>상세'
   detail-detail-lore:
     - '<gray>%detail%'
+  action-wrong-state: '<gray>현재 신고 상태에서는 사용할 수 없습니다'
   detail-claim-name: '<aqua>신고 담당하기'
   detail-claim-lore:
     - '<gray>이 신고를 담당으로 표시'

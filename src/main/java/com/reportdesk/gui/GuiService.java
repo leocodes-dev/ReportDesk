@@ -30,6 +30,7 @@ import com.reportdesk.core.Report;
 import com.reportdesk.core.ReportCategory;
 import com.reportdesk.core.ReportChatSelection;
 import com.reportdesk.core.ReportFilter;
+import com.reportdesk.core.ReportPriority;
 import com.reportdesk.core.ReportNote;
 import com.reportdesk.core.ReportReply;
 import com.reportdesk.core.ReportStats;
@@ -52,10 +53,13 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
 import org.bukkit.Material;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
@@ -925,10 +929,11 @@ public final class GuiService {
 
     inventory.setItem(
         44,
-        item(
+        accentItem(
             Material.LIME_CONCRETE,
             component(MessageKeys.REPORT_CONFIRM_SUBMIT),
-            List.of(plugin.messages().component(MessageKeys.GENERAL_CONFIRM))));
+            List.of(plugin.messages().component(MessageKeys.GENERAL_CONFIRM)),
+            Accent.PRIMARY));
 
     inventory.setItem(
         46,
@@ -1164,7 +1169,14 @@ public final class GuiService {
         lore.add(plugin.messages().component(MessageKeys.ADMIN_GUI_QUEUE_ITEM_QUICK_CLAIM, Map.of()));
       }
 
-      inventory.setItem(slot, item(statusMaterial(report.status()), name, lore));
+      // Overdue and urgent entries get a subtle glow so they stand out in a crowded queue
+      // without changing their status colour or any of the existing text.
+      boolean highlight = overdue || report.priority() == ReportPriority.URGENT;
+
+      inventory.setItem(
+          slot,
+          accentItem(
+              statusMaterial(report.status()), name, lore, highlight ? Accent.PRIMARY : Accent.NONE));
 
       index++;
     }
@@ -1417,6 +1429,14 @@ public final class GuiService {
     placeholders.put(
         "targetTotal", String.valueOf(plugin.repository().countForTarget(report.targetName())));
 
+    // Resolve each permission once so every action button can be laid out with a consistent
+    // available / muted treatment instead of looking clickable and failing only on click.
+    boolean canAdmin = player.hasPermission("reportdesk.admin");
+    boolean canClose = player.hasPermission("reportdesk.admin.close");
+    boolean canDelete = player.hasPermission("reportdesk.admin.delete");
+    boolean targetOnline = Bukkit.getPlayerExact(report.targetName()) != null;
+    boolean hasNext = plugin.repository().openCount() > (report.isOpen() ? 1 : 0);
+
     Inventory inventory = create(holder, MessageKeys.GUI_DETAIL_TITLE, placeholders);
 
     // Top strip: priority card, status-colored banner and target card.
@@ -1495,9 +1515,7 @@ public final class GuiService {
         plugin
             .messages()
             .component(
-                Bukkit.getPlayerExact(report.targetName()) != null
-                    ? MessageKeys.ADMIN_GUI_ONLINE
-                    : MessageKeys.ADMIN_GUI_OFFLINE));
+                targetOnline ? MessageKeys.ADMIN_GUI_ONLINE : MessageKeys.ADMIN_GUI_OFFLINE));
 
     targetLore.add(
         plugin
@@ -1604,56 +1622,81 @@ public final class GuiService {
 
     inventory.setItem(
         28,
-        item(
+        actionItem(
+            "claim",
             Material.LIME_DYE,
-            plugin.messages().component(MessageKeys.GUI_DETAIL_CLAIM_NAME),
-            plugin.messages().components(MessageKeys.GUI_DETAIL_CLAIM_LORE)));
+            MessageKeys.GUI_DETAIL_CLAIM_NAME,
+            MessageKeys.GUI_DETAIL_CLAIM_LORE,
+            detailActionState(
+                "claim", report.status(), targetOnline, canAdmin, canClose, canDelete, hasNext),
+            Accent.PRIMARY));
 
     inventory.setItem(
         29,
-        item(
+        actionItem(
+            "release",
             Material.GRAY_DYE,
-            plugin.messages().component(MessageKeys.GUI_DETAIL_RELEASE_NAME),
-            plugin.messages().components(MessageKeys.GUI_DETAIL_RELEASE_LORE)));
+            MessageKeys.GUI_DETAIL_RELEASE_NAME,
+            MessageKeys.GUI_DETAIL_RELEASE_LORE,
+            detailActionState(
+                "release", report.status(), targetOnline, canAdmin, canClose, canDelete, hasNext),
+            Accent.NONE));
 
     inventory.setItem(
         30,
-        item(
+        actionItem(
+            "teleport",
             Material.ENDER_PEARL,
-            plugin.messages().component(MessageKeys.GUI_DETAIL_TELEPORT_NAME),
-            plugin.messages().components(MessageKeys.GUI_DETAIL_TELEPORT_LORE)));
+            MessageKeys.GUI_DETAIL_TELEPORT_NAME,
+            MessageKeys.GUI_DETAIL_TELEPORT_LORE,
+            detailActionState(
+                "teleport", report.status(), targetOnline, canAdmin, canClose, canDelete, hasNext),
+            Accent.NONE));
 
     inventory.setItem(
         32,
-        item(
+        actionItem(
+            "close",
             Material.REDSTONE,
-            plugin.messages().component(MessageKeys.GUI_DETAIL_CLOSE_NAME),
-            plugin.messages().components(MessageKeys.GUI_DETAIL_CLOSE_LORE)));
+            MessageKeys.GUI_DETAIL_CLOSE_NAME,
+            MessageKeys.GUI_DETAIL_CLOSE_LORE,
+            detailActionState(
+                "close", report.status(), targetOnline, canAdmin, canClose, canDelete, hasNext),
+            Accent.PRIMARY));
 
     inventory.setItem(
         34,
-        item(
+        actionItem(
+            "reopen",
             Material.GREEN_DYE,
-            plugin.messages().component(MessageKeys.GUI_DETAIL_REOPEN_NAME),
-            plugin.messages().components(MessageKeys.GUI_DETAIL_REOPEN_LORE)));
+            MessageKeys.GUI_DETAIL_REOPEN_NAME,
+            MessageKeys.GUI_DETAIL_REOPEN_LORE,
+            detailActionState(
+                "reopen", report.status(), targetOnline, canAdmin, canClose, canDelete, hasNext),
+            Accent.NONE));
 
     inventory.setItem(
         36,
-        item(
+        actionItem(
+            "next",
             Material.SPECTRAL_ARROW,
-            plugin.messages().component(MessageKeys.GUI_DETAIL_NEXT_NAME),
-            plugin
-                .messages()
-                .components(
-                    MessageKeys.GUI_DETAIL_NEXT_LORE,
-                    Map.of("count", String.valueOf(plugin.repository().openCount())))));
+            MessageKeys.GUI_DETAIL_NEXT_NAME,
+            MessageKeys.GUI_DETAIL_NEXT_LORE,
+            detailActionState(
+                "next", report.status(), targetOnline, canAdmin, canClose, canDelete, hasNext),
+            Accent.PRIMARY,
+            placeholders));
 
     inventory.setItem(
         40,
-        item(
+        actionItem(
+            "delete",
             Material.BARRIER,
-            plugin.messages().component(MessageKeys.GUI_DETAIL_DELETE_NAME),
-            plugin.messages().components(MessageKeys.GUI_DETAIL_DELETE_LORE)));
+            MessageKeys.GUI_DETAIL_DELETE_NAME,
+            MessageKeys.GUI_DETAIL_DELETE_LORE,
+            detailActionState(
+                "delete", report.status(), targetOnline, canAdmin, canClose, canDelete, hasNext),
+            Accent.DANGER));
 
     inventory.setItem(
         REPLIES_SLOT,
@@ -1716,10 +1759,11 @@ public final class GuiService {
 
     inventory.setItem(
         11,
-        item(
+        accentItem(
             Material.LIME_CONCRETE,
             component(MessageKeys.GUI_VERDICT_RESOLVED_NAME),
-            components(MessageKeys.GUI_VERDICT_RESOLVED_LORE)));
+            components(MessageKeys.GUI_VERDICT_RESOLVED_LORE),
+            Accent.PRIMARY));
 
     inventory.setItem(
         13,
@@ -1780,17 +1824,19 @@ public final class GuiService {
 
     inventory.setItem(
         11,
-        item(
+        accentItem(
             Material.BARRIER,
             component(MessageKeys.GUI_DELETE_YES_NAME),
-            components(MessageKeys.GUI_DELETE_YES_LORE)));
+            components(MessageKeys.GUI_DELETE_YES_LORE),
+            Accent.DANGER));
 
     inventory.setItem(
         15,
-        item(
+        accentItem(
             Material.LIME_DYE,
             component(MessageKeys.GUI_DELETE_NO_NAME),
-            components(MessageKeys.GUI_DELETE_NO_LORE)));
+            components(MessageKeys.GUI_DELETE_NO_LORE),
+            Accent.PRIMARY));
 
     backButton(inventory);
 
@@ -5442,6 +5488,129 @@ public final class GuiService {
     }
 
     return stack;
+  }
+
+  /** Visual treatment of a button. Primary/danger buttons glow, muted buttons are greyed out. */
+  enum Accent {
+    NONE,
+    PRIMARY,
+    DANGER,
+    MUTED
+  }
+
+  /** Why a context-sensitive detail action cannot be used right now. */
+  enum ActionState {
+    AVAILABLE,
+    WRONG_STATE,
+    NO_PERMISSION,
+    TARGET_OFFLINE,
+    NO_NEXT
+  }
+
+  /**
+   * Pure availability rule shared by the detail renderer and its unit tests. It never touches
+   * Bukkit state, so a panel can be laid out without side effects and the rules stay testable.
+   */
+  static ActionState detailActionState(
+      String action,
+      ReportStatus status,
+      boolean targetOnline,
+      boolean canAdmin,
+      boolean canClose,
+      boolean canDelete,
+      boolean hasNext) {
+
+    return switch (action) {
+      case "claim" -> !canAdmin
+          ? ActionState.NO_PERMISSION
+          : (status == ReportStatus.OPEN ? ActionState.AVAILABLE : ActionState.WRONG_STATE);
+      case "release" -> !canAdmin
+          ? ActionState.NO_PERMISSION
+          : (status == ReportStatus.CLAIMED ? ActionState.AVAILABLE : ActionState.WRONG_STATE);
+      case "teleport" -> !canAdmin
+          ? ActionState.NO_PERMISSION
+          : (targetOnline ? ActionState.AVAILABLE : ActionState.TARGET_OFFLINE);
+      case "close" -> !canClose
+          ? ActionState.NO_PERMISSION
+          : (status.isOpen() ? ActionState.AVAILABLE : ActionState.WRONG_STATE);
+      case "reopen" -> !canClose
+          ? ActionState.NO_PERMISSION
+          : (status.isTerminal() ? ActionState.AVAILABLE : ActionState.WRONG_STATE);
+      case "delete" -> canDelete ? ActionState.AVAILABLE : ActionState.NO_PERMISSION;
+      case "next" -> hasNext ? ActionState.AVAILABLE : ActionState.NO_NEXT;
+      default -> ActionState.AVAILABLE;
+    };
+  }
+
+  /** Applies a consistent visual treatment without changing the button's text or lore. */
+  ItemStack accentItem(Material material, String name, List<String> lore, Accent accent) {
+
+    ItemStack stack = item(material, name, lore);
+
+    if (accent == Accent.PRIMARY || accent == Accent.DANGER) {
+
+      ItemMeta meta = stack.getItemMeta();
+
+      if (meta != null) {
+
+        meta.addEnchant(Enchantment.DURABILITY, 1, true);
+        meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
+
+        stack.setItemMeta(meta);
+      }
+    }
+
+    return stack;
+  }
+
+  /** Renders an unavailable action as a neutral grey item with a localized reason. */
+  ItemStack mutedItem(String nameKey, String reasonKey) {
+
+    String name = ChatColor.GRAY + plugin.messages().plain(nameKey);
+
+    String reason = ChatColor.DARK_GRAY + plugin.messages().plain(reasonKey);
+
+    return item(Material.GRAY_DYE, name, List.of(reason));
+  }
+
+  /** Builds a detail action button, muting it when the current state forbids the action. */
+  ItemStack actionItem(
+      String action,
+      Material material,
+      String nameKey,
+      String loreKey,
+      ActionState state,
+      Accent accent) {
+
+    return actionItem(action, material, nameKey, loreKey, state, accent, Map.of());
+  }
+
+  /** Same as {@link #actionItem(String, Material, String, String, ActionState, Accent)} with lore placeholders. */
+  ItemStack actionItem(
+      String action,
+      Material material,
+      String nameKey,
+      String loreKey,
+      ActionState state,
+      Accent accent,
+      Map<String, String> placeholders) {
+
+    if (state != ActionState.AVAILABLE) {
+
+      String reason =
+          switch (state) {
+            case NO_PERMISSION -> MessageKeys.GENERAL_NO_PERMISSION;
+            case WRONG_STATE -> MessageKeys.GUI_ACTION_WRONG_STATE;
+            case TARGET_OFFLINE -> MessageKeys.GENERAL_TARGET_OFFLINE;
+            case NO_NEXT -> MessageKeys.GENERAL_NO_OPEN_REPORTS;
+            default -> MessageKeys.GUI_ACTION_WRONG_STATE;
+          };
+
+      return mutedItem(nameKey, reason);
+    }
+
+    return accentItem(
+        material, plugin.messages().component(nameKey, placeholders), components(loreKey, placeholders), accent);
   }
 
   private String component(String key) {

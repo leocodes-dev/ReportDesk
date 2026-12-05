@@ -269,6 +269,7 @@ gui:
   detail-detail-name: '<white>Описание'
   detail-detail-lore:
     - '<gray>%detail%'
+  action-wrong-state: '<gray>Недоступно при текущем состоянии жалобы'
   detail-claim-name: '<aqua>Взять жалобу'
   detail-claim-lore:
     - '<gray>Забрать эту жалобу в работу'

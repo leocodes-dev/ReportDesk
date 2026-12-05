@@ -269,6 +269,7 @@ gui:
   detail-detail-name: '<white>詳細'
   detail-detail-lore:
     - '<gray>%detail%'
+  action-wrong-state: '<gray>現在の報告ステータスでは利用できません'
   detail-claim-name: '<aqua>通報を担当する'
   detail-claim-lore:
     - '<gray>この通報を担当中にマーク'

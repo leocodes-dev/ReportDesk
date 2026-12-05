@@ -269,6 +269,7 @@ gui:
   detail-detail-name: '<white>Ayrıntı'
   detail-detail-lore:
     - '<gray>%detail%'
+  action-wrong-state: '<gray>Mevcut rapor durumunda kullanılamaz'
   detail-claim-name: '<aqua>Şikayeti devral'
   detail-claim-lore:
     - '<gray>Bu şikayeti devralınmış olarak işaretle'
