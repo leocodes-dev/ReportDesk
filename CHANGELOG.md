@@ -11,6 +11,19 @@
 
 ### 1.3.0 更新一览（2026-11-21，持续更新中）
 
+### 修复 Web 页面缺失占位页被永久缓存的问题（Bug 修复，2026-12-05）
+
+ReportDesk 1.0.0（未发布）修复了网页控制台的一个隐蔽缺陷：`WebApiServer#serveIndex` 的懒加载会把「加载结果」永久缓存进 `indexBytes`。若插件启动早期 `getResource("/web/index.html")` 返回 null（例如 jar 尚未就位或热替换），占位页就会被固化，此后即使 jar 里已包含 web 页面，访问 `http://localhost:8888/` 也永远显示 "Web UI missing"，只能重启服务器才能恢复。现在只有真正读到的页面（非空）才会被缓存；加载失败时返回 null 不缓存，下次请求会重新读取资源实现自愈，并把 "not bundled" 告警节流为每分钟一条，避免刷屏。
+
+ReportDesk 1.0.0 (unreleased) fixes a subtle defect in the web console: `WebApiServer#serveIndex` cached the *load result* permanently into `indexBytes`. When `getResource("/web/index.html")` returned null early in startup (e.g. before the jar was in place or during a hot swap), the placeholder page got frozen in; from then on, even with the web page present in the jar, `http://localhost:8888/` kept showing "Web UI missing" until a server restart. Now only a successfully read, non-empty page is cached; a failed load returns null without caching, so the next request re-reads the resource and recovers automatically, with the "not bundled" warning throttled to at most one per minute.
+
+**修复**
+- `WebApiServer#serveIndex`：加载失败（`getResource` 返回 null 或读取异常）不再缓存，下次请求重新读取资源，热替换 jar 后无需重启即可恢复网页控制台。
+- "web/index.html is not bundled" 告警节流为每分钟最多一条。
+
+**测试**
+- `./gradlew test build` 全绿。
+
 ### 删除开发笔记文件 + Web 后台可选 Cloudflare Turnstile 登录护栏（清理 / 安全，2026-12-05）
 
 ReportDesk 1.0.0（未发布）移除了仓库中三个开发期笔记文件（`LEAVES_SUPPORT_TODO.md`、`POST_PROCESS_GUI_TODO.md`、`PRESET_PERF_TODO.md`），它们不影响打包产物（jar 仅含 config/lang/web 资源与代码）。同时为内置网页管理后台新增一项默认关闭的登录护栏：可选的 Cloudflare Turnstile 人机验证。开启后，登录页动态加载 Turnstile 小部件，登录请求必须附带有效的人机验证 token，服务端会向 `challenges.cloudflare.com` 复核并在复核失败或网络异常时一律拒绝（fail-closed）；默认关闭时登录行为与旧版完全一致，前端也不会加载任何外部脚本，CSP 仅在开启时才放行 Cloudflare 域。

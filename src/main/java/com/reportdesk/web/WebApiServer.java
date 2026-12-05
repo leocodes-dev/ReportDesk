@@ -81,6 +81,15 @@ public final class WebApiServer {
 
   private static final String INDEX_RESOURCE = "/web/index.html";
 
+  /**
+   * Placeholder served when the bundled page cannot be found. Kept as a constant so the hot-swap
+   * path can hand it out without re-encoding it on every request.
+   */
+  private static final byte[] MISSING_PAGE =
+      ("<!DOCTYPE html><html><head><meta charset='utf-8'><title>ReportDesk</title></head>"
+          .concat("<body><h1>Web UI missing</h1><p>web/index.html is not bundled.</p></body></html>"))
+      .getBytes(StandardCharsets.UTF_8);
+
   private final ReportDeskPlugin plugin;
 
   private final WebApiConfig config;
@@ -103,6 +112,9 @@ public final class WebApiServer {
   private HttpServer server;
 
   private volatile byte[] indexBytes;
+
+  /** Last time the "missing page" warning was logged, to throttle repeated warnings. */
+  private volatile long lastMissingWarnAt;
 
   /** Dedicated HTTP client for the optional server-side Cloudflare Turnstile verify call. */
   private final HttpClient turnstileClient;
@@ -234,7 +246,17 @@ public final class WebApiServer {
     byte[] bytes = indexBytes;
     if (bytes == null) {
       bytes = loadIndex();
-      indexBytes = bytes;
+      // Cache only a real page. A null result (bundled page not found, or an empty read) is
+      // intentionally NOT cached, so the next request re-reads the resource: if the operator drops
+      // in a jar that bundles web/index.html while the server is running, the console recovers on
+      // the next hit instead of being stuck on the "missing" page until a restart.
+      if (bytes != null && bytes.length > 0) {
+        indexBytes = bytes;
+      }
+      if (bytes == null) {
+        warnMissingOnce();
+        bytes = MISSING_PAGE;
+      }
     }
     sendBytes(exchange, 200, "text/html; charset=utf-8", bytes);
   }
@@ -242,14 +264,26 @@ public final class WebApiServer {
   private byte[] loadIndex() {
     try (InputStream stream = plugin.getResource(INDEX_RESOURCE)) {
       if (stream == null) {
-        return "<!DOCTYPE html><html><head><meta charset='utf-8'><title>ReportDesk</title></head>"
-            .concat("<body><h1>Web UI missing</h1><p>web/index.html is not bundled.</p></body></html>")
-            .getBytes(StandardCharsets.UTF_8);
+        return null;
       }
       return stream.readAllBytes();
     } catch (IOException exception) {
       plugin.warning("[web-api] cannot load bundled page: " + exception.getMessage());
-      return new byte[0];
+      return null;
+    }
+  }
+
+  /**
+   * Logs the "page not bundled" condition at most once per minute, so a missing page during a
+   * hot-swap does not spam the console on every request.
+   */
+  private void warnMissingOnce() {
+    long now = System.currentTimeMillis();
+    if (now - lastMissingWarnAt >= 60_000L) {
+      lastMissingWarnAt = now;
+      plugin.warning(
+          "[web-api] web/index.html is not bundled in the loaded jar; showing a placeholder "
+              + "until a jar containing the web page is loaded");
     }
   }
 
