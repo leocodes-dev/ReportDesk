@@ -44,4 +44,26 @@ class GuiClickListenerTest {
     assertFalse(
         handler.ignoreCancelled(), "ignoreCancelled=true breaks every GUI button for spectators");
   }
+
+  /**
+   * The drag handler must also run even when the event is already cancelled (spectators, or a
+   * preceding plugin cancelling the drag), so it re-cancels and the panel's items can never be
+   * dragged. {@code ignoreCancelled = true} on onDrag would leave items movable in that case.
+   */
+  @Test
+  void dragHandlerReCancelsEvenWhenTheEventWasAlreadyCancelled() throws Exception {
+
+    Method method =
+        GuiClickListener.class.getDeclaredMethod(
+            "onDrag", org.bukkit.event.inventory.InventoryDragEvent.class);
+
+    EventHandler handler = method.getAnnotation(EventHandler.class);
+
+    assertNotNull(handler, "onDrag must be an event handler");
+
+    assertFalse(
+        handler.ignoreCancelled(),
+        "ignoreCancelled=true on onDrag leaves ReportDesk panel items draggable "
+            + "whenever another handler cancels the drag first");
+  }
 }

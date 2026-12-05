@@ -11,6 +11,18 @@
 
 ### 1.3.0 更新一览（2026-11-21，持续更新中）
 
+### 拖拽取消加固 + 回归测试（GUI 面板事件，修复，2026-12-05）
+
+ReportDesk 1.3.0（未发布）加强了 GUI 面板的事件安全性：`GuiClickListener` 的拖拽处理（`onDrag`）过去带 `ignoreCancelled = true`，当其它插件或服务端先把拖拽事件取消时，本插件会**跳过**拖拽处理、不重新取消，导致面板物品在某些时序下**仍可被拖走**。本批次把 `onDrag` 改为无条件必触发（与 `onClick` 一致），并补上回归测试，杜绝"能随意拖拽、点了没反应"这类面板失控。
+
+ReportDesk 1.3.0 (unreleased) hardens the GUI panel event safety: the drag handler (`onDrag`) previously used `ignoreCancelled = true`, so when another plugin or the server cancelled a drag event first, ReportDesk skipped its handler and never re-cancelled — leaving panel items draggable under some timing. This batch makes `onDrag` run unconditionally (matching `onClick`) and adds a regression test so panels can never end up free-draggable or click-dead.
+
+**修复**
+- `GuiClickListener#onDrag` 去掉 `ignoreCancelled = true`：无论事件是否已被上游取消，都进入处理并对 ReportDesk 库存重新 `setCancelled(true)`，保证面板物品在任何时序下都不可被拖入/拖出。
+
+**测试**
+- `GuiClickListenerTest` 新增 `dragHandlerReCancelsEvenWhenTheEventWasAlreadyCancelled`：反射断言 `onDrag` 的 `ignoreCancelled` 必须为 false（与既有的 `onClick` 断言同源），未来若被改回 `true` 立即测试失败。全量 `./gradlew test build` 通过。
+
 ### GUI 面板视觉升级（双色卡片边框 + 可配置边框材质，2026-12-05）
 
 ReportDesk 1.3.0（未发布）对 GUI 面板做了视觉升级：把过去所有菜单统一的"整块深灰玻璃"填充位，改为**三层卡片边框**——四个外角用白色高光玻璃斜切倒角（最亮层，让卡片四角更精致），外圈用与品牌色（ReportDesk 前缀的青蓝渐变）呼应的浅蓝玻璃，内容区之外的内部背景用柔和的浅灰玻璃，让每个面板读起来像一个带高光边框的卡片，内容物品不再沉进一片同色玻璃里。边框、内部背景与四角高光材质均可通过 `config.yml` 配置，非法材质名在启动时告警并安全回退到内置默认。

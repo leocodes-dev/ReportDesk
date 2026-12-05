@@ -65,7 +65,14 @@ public final class GuiClickListener implements Listener {
     gui.handleClick(event);
   }
 
-  @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
+  /**
+   * Drag-cancel must be unconditional: it runs even when the server (or another plugin) has
+   * already cancelled the event, and re-cancels so no item can ever move into or out of a
+   * ReportDesk panel. {@code ignoreCancelled = false} is required here for the same reason it is
+   * for {@link #onClick}: skipping an already-cancelled event would leave the panel's items
+   * movable whenever a preceding handler cancelled the drag first.
+   */
+  @EventHandler(priority = EventPriority.NORMAL)
   public void onDrag(InventoryDragEvent event) {
 
     if (event.getView().getTopInventory().getHolder() instanceof ReportDeskHolder) {
