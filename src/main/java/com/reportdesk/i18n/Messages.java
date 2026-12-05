@@ -22,6 +22,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -80,6 +81,14 @@ public final class Messages {
   private final DateTimeFormatter dateFormatter;
 
   /**
+   * The zone-fixed formatter used for absolute timestamps, pre-computed once in the constructor.
+   * {@link TimeText#absolute} used to call {@code withZone(ZoneId.systemDefault())} on every
+   * render, allocating a fresh formatter per call; the result is identical to a formatter built
+   * with the system zone fixed in advance.
+   */
+  private final DateTimeFormatter absoluteFormatter;
+
+  /**
    * Renders static (placeholder-free) message templates through MiniMessage and caches the parsed
    * {@link Component} by its template text. The GUI re-renders the same fixed item names and lore
    * lines on every open / page turn, so re-deserializing these identical strings each time is
@@ -88,6 +97,21 @@ public final class Messages {
    */
   private static final Map<String, Component> STATIC_COMPONENT_CACHE =
       new ConcurrentHashMap<>();
+
+  /**
+   * Second stage of the static-render cache: the already-serialized legacy string (and the
+   * plain-text variant) keyed by the same template text. The GUI converts hundreds of identical
+   * static components to legacy-format strings on every panel open; once the {@link Component}
+   * is shared above, the final serialization is the only remaining per-call cost, so it is
+   * cached too. Both maps share the lifetime of this class; when the language changes a fresh
+   * {@link Messages} instance is created but the static caches are keyed by the raw template
+   * text, which is identical across languages for the bundled defaults, so they stay valid and
+   * only grow with the number of distinct static templates ever rendered. Dynamic renders never
+   * touch these caches.
+   */
+  private static final Map<String, String> STATIC_LEGACY_CACHE = new ConcurrentHashMap<>();
+
+  private static final Map<String, String> STATIC_PLAIN_CACHE = new ConcurrentHashMap<>();
 
   private Messages(Map<String, Object> values, String language) {
 
@@ -109,6 +133,11 @@ public final class Messages {
     }
 
     this.dateFormatter = formatter;
+
+    // Pre-compute the zone-fixed formatter once instead of paying
+    // {@code withZone(ZoneId.systemDefault())} (a fresh formatter object) on
+    // every timestamp render; the pattern is immutable for this instance.
+    this.absoluteFormatter = formatter.withZone(ZoneId.systemDefault());
   }
 
   public static Messages empty() {
@@ -363,11 +392,36 @@ public final class Messages {
    */
   public String render(String template, Map<String, String> placeholders) {
 
+    if (template == null) {
+
+      return "";
+    }
+
+    if (placeholders == null || placeholders.isEmpty()) {
+
+      // Second stage of the static cache: the legacy-format serialization of the
+      // shared component. Identical templates render to identical strings, so the
+      // per-call LEGACY_TEXT.serialize is collapsed into one per template text.
+      return STATIC_LEGACY_CACHE.computeIfAbsent(
+          template, text -> legacy(renderComponent(text, Map.of())));
+    }
+
     return legacy(renderComponent(template, placeholders));
   }
 
   /** Renders the template to a plain string with all styling stripped. */
   private String plainTemplate(String template, Map<String, String> placeholders) {
+
+    if (template == null) {
+
+      return "";
+    }
+
+    if (placeholders == null || placeholders.isEmpty()) {
+
+      return STATIC_PLAIN_CACHE.computeIfAbsent(
+          template, text -> PLAIN_TEXT.serialize(renderComponent(text, Map.of())));
+    }
 
     return PLAIN_TEXT.serialize(renderComponent(template, placeholders));
   }
@@ -445,6 +499,16 @@ public final class Messages {
   public DateTimeFormatter dateFormatter() {
 
     return dateFormatter;
+  }
+
+  /**
+   * The zone-fixed formatter for absolute timestamps, pre-computed once. Prefer this over
+   * {@link #dateFormatter()} {@code .withZone(...)} so the common "format this epoch-millis"
+   * path does not allocate a new formatter on every call.
+   */
+  public DateTimeFormatter absoluteFormatter() {
+
+    return absoluteFormatter;
   }
 
   /**

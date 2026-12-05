@@ -21,6 +21,7 @@ package com.reportdesk.service;
 import com.reportdesk.ReportDeskPlugin;
 import com.reportdesk.config.ConfigKey;
 import com.reportdesk.config.ConfigLoader;
+import com.reportdesk.config.ConfigPresets;
 import com.reportdesk.config.MapConfigSource;
 import com.reportdesk.config.PluginConfig;
 import com.reportdesk.config.YamlDocument;

@@ -21,7 +21,6 @@ package com.reportdesk.util;
 import com.reportdesk.i18n.MessageKeys;
 import com.reportdesk.i18n.Messages;
 import java.time.Instant;
-import java.time.ZoneId;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
@@ -37,10 +36,10 @@ public final class TimeText {
       return "-";
     }
 
-    return messages
-        .dateFormatter()
-        .withZone(ZoneId.systemDefault())
-        .format(Instant.ofEpochMilli(timestamp));
+    // The zone-fixed formatter is pre-computed once per Messages instance, so the
+    // common "format this epoch-millis" path no longer allocates a new formatter
+    // (withZone) on every call.
+    return messages.absoluteFormatter().format(Instant.ofEpochMilli(timestamp));
   }
 
   public static String relative(long timestamp, long now, Messages messages) {

@@ -242,9 +242,11 @@ public final class AdminGuiService {
       return;
     }
 
-    List<Report> snapshot = plugin.repository().snapshot();
+    ReportStats stats = plugin.view().cachedStats();
 
-    ReportStats stats = ReportStats.computeCounts(snapshot);
+    // The overdue badge is time-relative (depends on the wall clock), so it is
+    // recomputed from a fresh snapshot rather than read from the cached aggregate.
+    List<Report> snapshot = plugin.repository().snapshot();
 
     Map<String, String> placeholders = new LinkedHashMap<>();
 
@@ -1825,7 +1827,7 @@ public final class AdminGuiService {
 
     List<Report> snapshot = plugin.repository().snapshot();
 
-    ReportStats stats = ReportStats.computeCounts(snapshot);
+    ReportStats stats = plugin.view().cachedStats();
 
     placeholders.put("open", String.valueOf(stats.open()));
 

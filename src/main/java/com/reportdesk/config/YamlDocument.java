@@ -75,6 +75,40 @@ public final class YamlDocument {
    * parsed again and verified before being returned.
    */
   public static String set(String text, String path, Object value) {
+    String updated = setUnverified(text, path, value);
+    verify(updated, splitPath(path), value);
+    return updated;
+  }
+
+  /**
+   * Applies a batch of scalar replacements to a single document in one pass over the line list,
+   * and runs a single final verification instead of re-parsing the whole file once per key. This
+   * is the fast path for the config-preset feature, which writes up to a couple of dozen keys at
+   * once from one admin click; doing {@link #set} in a loop would re-parse the document N times.
+   *
+   * <p>Missing keys are inserted (beneath their parent section, or at the document end) exactly
+   * as the single-key {@link #set} does; found keys are replaced in place so comments and
+   * indentation are preserved.
+   */
+  public static String setAll(String text, Map<String, Object> updates) {
+    if (updates == null || updates.isEmpty()) {
+      return text == null ? "" : text;
+    }
+    String evolving = text == null ? "" : text;
+    for (Map.Entry<String, Object> entry : updates.entrySet()) {
+      evolving = setUnverified(evolving, entry.getKey(), entry.getValue());
+    }
+    // Parse the updated document exactly once and confirm every path landed,
+    // instead of the N whole-file parses a set()-per-key loop would cost.
+    Map<String, Object> parsed = parse(evolving);
+    for (Map.Entry<String, Object> entry : updates.entrySet()) {
+      verifyValue(parsed, entry.getKey(), entry.getValue());
+    }
+    return evolving;
+  }
+
+  /** Replaces one scalar without the final parse-verify; callers run {@link #verify} once. */
+  private static String setUnverified(String text, String path, Object value) {
     List<String> parts = splitPath(path);
     String source = text == null ? "" : text;
     String separator = source.contains("\r\n") ? "\r\n" : "\n";
@@ -141,9 +175,7 @@ public final class YamlDocument {
       lines.addAll(insertAt, block);
     }
 
-    String updated = String.join(separator, lines);
-    verify(updated, parts, value);
-    return updated;
+    return String.join(separator, lines);
   }
 
   /** Inserts or replaces a value inside an already parsed, mutable map tree. */
@@ -267,6 +299,19 @@ public final class YamlDocument {
     if (!scalarEquals(expected, actual)) {
       throw new IllegalStateException(
           "could not update " + String.join(".", parts) + " in config.yml");
+    }
+  }
+
+  /**
+   * Confirms a path holds the expected value inside an already-parsed document. Used by
+   * {@link #setAll} to verify every batched edit against a single parse instead of re-parsing
+   * the whole file per key.
+   */
+  private static void verifyValue(Map<String, Object> parsed, String path, Object expected) {
+    String dotted = String.join(".", splitPath(path));
+    Object actual = valueAt(parsed, dotted);
+    if (!scalarEquals(expected, actual)) {
+      throw new IllegalStateException("could not update " + dotted + " in config.yml");
     }
   }
 
