@@ -607,6 +607,9 @@ public final class MessageKeys {
 
   public static final String GUI_POST_PROCESS_REWARD_DONE = "gui.post-process-reward-done";
 
+  /** Shown on an already-executed "run all" button so it is not clicked twice. */
+  public static final String GUI_POST_PROCESS_ALREADY_EXECUTED = "gui.post-process-already-executed";
+
   public static final String GUI_NOTES_TITLE = "gui.notes-title";
 
   public static final String GUI_NOTES_ITEM_NAME = "gui.notes-item-name";

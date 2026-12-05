@@ -338,14 +338,40 @@ public final class NotificationService {
 
     String permission = settings.staffPermission();
 
+    boolean folia = plugin.taskScheduler().isFolia();
+
     for (Player online : Bukkit.getOnlinePlayers()) {
 
-      if (online.hasPermission(permission)) {
+      if (!online.hasPermission(permission)) {
 
-        online.sendMessage(message);
+        continue;
       }
+
+      if (folia) {
+
+        // sendMessage on a player is an entity operation; on Folia it must run on the player's
+        // owning region. This task runs on the global thread, so route each staff member's chat
+        // message to their region (mirroring playStaffSound).
+        plugin
+            .taskScheduler()
+            .forPlayer(
+                online.getUniqueId(),
+                () -> {
+                  Player current = Bukkit.getPlayer(online.getUniqueId());
+
+                  if (current != null && current.isOnline()) {
+
+                    current.sendMessage(message);
+                  }
+                });
+
+        continue;
+      }
+
+      online.sendMessage(message);
     }
 
+    // The console sender is not an entity; it is safe on the global thread even under Folia.
     Bukkit.getConsoleSender().sendMessage(message);
   }
 

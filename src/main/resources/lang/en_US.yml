@@ -406,6 +406,7 @@ gui:
   post-process-skipped: '<gray>Skipped punishment / reward for report #%id%.'
   post-process-punish-done: '<green>Queued %count% punishment(s) for #%id%.'
   post-process-reward-done: '<green>Queued %count% reward(s) for the reporter of #%id%.'
+  post-process-already-executed: '<gray>Already executed - do not run twice.'
   notes-title: '<dark_aqua>Report #%id% <dark_gray>» <gray>Notes'
   notes-item-name: '<white>%author% <dark_gray>| <gray>%time%'
   notes-item-lore:

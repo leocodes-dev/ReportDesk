@@ -92,15 +92,16 @@ public final class PostProcessService {
 
   /**
    * Executes the whole template list for a role against the report. Runs on the main thread (or is
-   * scheduled onto it off-region) and writes one asynchronous audit entry.
+   * scheduled onto it off-region) and writes one asynchronous audit entry per executed command.
    *
    * @param role      which template set to run
    * @param report    the closed report supplying the placeholder values
    * @param verdict   how the report was closed
    * @param staff     the admin who triggered the action (may be null for console; the name is used
    *     as the {@code %staff%} placeholder)
-   * @return the number of non-blank configured templates (so the caller knows how many will be
-   *     queued), even when they run on a later tick off the main thread
+   * @return the number of commands actually executed. When the caller is already on the main thread
+   *     (the normal GUI case) this is the real executed count; when called off the main thread the
+   *     commands are queued for the next tick and the returned value is the planned count.
    */
   public int execute(Role role, Report report, Verdict verdict, Player staff) {
 
@@ -116,52 +117,75 @@ public final class PostProcessService {
 
     String staffName = staff == null ? "console" : staff.getName();
 
-    Runnable task =
-        () -> {
-          int executed = 0;
-
-          for (String template : raw) {
-
-            if (template == null || template.isBlank()) {
-
-              continue;
-            }
-
-            String resolved = resolve(template, report, verdict, staffName);
-
-            try {
-
-              Bukkit.dispatchCommand(Bukkit.getConsoleSender(), resolved);
-
-              executed++;
-
-            } catch (RuntimeException exception) {
-
-              plugin
-                  .getLogger()
-                  .warning(
-                      "Post-process " + role + " command failed: " + exception.getMessage());
-            }
-          }
-
-          if (executed > 0) {
-
-            plugin.audit(
-                role == Role.PUNISH ? "POST_PROCESS_PUNISH" : "POST_PROCESS_REWARD",
-                staff,
-                report.id(),
-                "commands=" + executed);
-          }
-        };
+    String action = role == Role.PUNISH ? "POST_PROCESS_PUNISH" : "POST_PROCESS_REWARD";
 
     if (com.reportdesk.util.PrimaryThread.isPrimaryThread()) {
 
-      task.run();
+      // Runs synchronously so the caller (GUI click) gets the real executed count; a failed
+      // command is still counted and audited only on success, never a failure.
+      int executed = 0;
 
-    } else {
+      for (String template : raw) {
 
-      Bukkit.getScheduler().runTask(plugin, task);
+        if (template == null || template.isBlank()) {
+
+          continue;
+        }
+
+        String resolved = resolve(template, report, verdict, staffName);
+
+        try {
+
+          Bukkit.dispatchCommand(Bukkit.getConsoleSender(), resolved);
+
+          executed++;
+
+          // One audit line per command so the exact executed template is traceable
+          // (mirrors PunishmentService's per-command audit granularity).
+          plugin.audit(action, staff, report.id(), resolved);
+
+        } catch (RuntimeException exception) {
+
+          plugin
+              .getLogger()
+              .warning(
+                  "Post-process " + role + " command failed: " + exception.getMessage());
+        }
+      }
+
+      return executed;
     }
+
+    // Off the main thread (e.g. console automation): schedule the run; the caller is told the
+    // planned count because the actual dispatch happens next tick.
+    Bukkit.getScheduler()
+        .runTask(
+            plugin,
+            () -> {
+              for (String template : raw) {
+
+                if (template == null || template.isBlank()) {
+
+                  continue;
+                }
+
+                String resolved = resolve(template, report, verdict, staffName);
+
+                try {
+
+                  Bukkit.dispatchCommand(Bukkit.getConsoleSender(), resolved);
+
+                  plugin.audit(action, staff, report.id(), resolved);
+
+                } catch (RuntimeException exception) {
+
+                  plugin
+                      .getLogger()
+                      .warning(
+                          "Post-process " + role + " command failed: " + exception.getMessage());
+                }
+              }
+            });
 
     return planned;
   }

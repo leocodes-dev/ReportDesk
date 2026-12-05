@@ -406,6 +406,7 @@ gui:
   post-process-skipped: '<gray>已跳过举报 #%id% 的处罚 / 奖励。'
   post-process-punish-done: '<green>已对 #%id% 触发 %count% 条处罚。'
   post-process-reward-done: '<green>已为 #%id% 的举报人触发 %count% 条奖励。'
+  post-process-already-executed: '<gray>已执行，请勿重复点击。'
   notes-title: '<dark_aqua>举报 #%id% <dark_gray>» <gray>备注'
   notes-item-name: '<white>%author% <dark_gray>| <gray>%time%'
   notes-item-lore:

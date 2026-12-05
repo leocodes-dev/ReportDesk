@@ -405,6 +405,7 @@ gui:
   post-process-skipped: '<gray>通報 #%id% の処罰 / 報奨をスキップしました。'
   post-process-punish-done: '<green>#%id% に %count% 件の処罰を実行しました。'
   post-process-reward-done: '<green>#%id% の通報者に %count% 件の報奨を実行しました。'
+  post-process-already-executed: '<gray>実行済みです。重複クリックしないでください。'
   notes-title: '<dark_aqua>通報 #%id% <dark_gray>» <gray>メモ'
   notes-item-name: '<white>%author% <dark_gray>| <gray>%time%'
   notes-item-lore:

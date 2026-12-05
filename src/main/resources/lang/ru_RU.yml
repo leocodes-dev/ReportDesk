@@ -405,6 +405,7 @@ gui:
   post-process-skipped: '<gray>Наказание / награда по жалобе #%id% пропущены.'
   post-process-punish-done: '<green>По жалобе #%id% запущено наказаний: %count%.'
   post-process-reward-done: '<green>Автору жалобы #%id% запущено наград: %count%.'
+  post-process-already-executed: '<gray>Уже выполнено — не нажимайте дважды.'
   notes-title: '<dark_aqua>Жалоба #%id% <dark_gray>» <gray>Заметки'
   notes-item-name: '<white>%author% <dark_gray>| <gray>%time%'
   notes-item-lore:

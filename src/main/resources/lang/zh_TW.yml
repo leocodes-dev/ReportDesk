@@ -405,6 +405,7 @@ gui:
   post-process-skipped: '<gray>已跳過檢舉 #%id% 的處罰 / 獎勵。'
   post-process-punish-done: '<green>已對 #%id% 觸發 %count% 條處罰。'
   post-process-reward-done: '<green>已為 #%id% 的檢舉人觸發 %count% 條獎勵。'
+  post-process-already-executed: '<gray>已執行，請勿重複點擊。'
   notes-title: '<dark_aqua>檢舉 #%id% <dark_gray>» <gray>備註'
   notes-item-name: '<white>%author% <dark_gray>| <gray>%time%'
   notes-item-lore:

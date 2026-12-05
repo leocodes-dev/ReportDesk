@@ -405,6 +405,7 @@ gui:
   post-process-skipped: '<gray>Bestrafung / Belohnung für Meldung #%id% übersprungen.'
   post-process-punish-done: '<green>%count% Strafe(n) für #%id% ausgelöst.'
   post-process-reward-done: '<green>%count% Belohnung(en) für den Denunzianten von #%id% ausgelöst.'
+  post-process-already-executed: '<gray>Bereits ausgeführt – bitte nicht doppelt anklicken.'
   notes-title: '<dark_aqua>Meldung #%id% <dark_gray>» <gray>Notizen'
   notes-item-name: '<white>%author% <dark_gray>| <gray>%time%'
   notes-item-lore:

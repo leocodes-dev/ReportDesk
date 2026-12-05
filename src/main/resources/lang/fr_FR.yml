@@ -405,6 +405,7 @@ gui:
   post-process-skipped: '<gray>Sanction / récompense du signalement #%id% ignorées.'
   post-process-punish-done: '<green>%count% sanction(s) déclenchée(s) pour #%id%.'
   post-process-reward-done: '<green>%count% récompense(s) déclenchée(s) pour le signaleur de #%id%.'
+  post-process-already-executed: '<gray>Déjà exécuté - ne cliquez pas deux fois.'
   notes-title: '<dark_aqua>Signalement #%id% <dark_gray>» <gray>Notes'
   notes-item-name: '<white>%author% <dark_gray>| <gray>%time%'
   notes-item-lore:

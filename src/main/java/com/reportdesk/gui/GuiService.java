@@ -4111,7 +4111,7 @@ public final class GuiService {
 
     if (result.success() && verdict == Verdict.RESOLVED && postProcessAvailable()) {
 
-      openPostProcess(player, result.report(), verdict, player.getName());
+      openPostProcess(player, result.report(), verdict, player.getName(), false, false);
 
       return;
     }
@@ -4162,7 +4162,13 @@ public final class GuiService {
    * Opens the post-processing panel for a freshly RESOLVED report. Only called when
    * {@link #postProcessAvailable()} is true, so a missing/empty layer never shows an empty panel.
    */
-  public void openPostProcess(Player player, Report report, Verdict verdict, String staffName) {
+  public void openPostProcess(
+      Player player,
+      Report report,
+      Verdict verdict,
+      String staffName,
+      boolean punishDone,
+      boolean rewardDone) {
 
     if (report == null) {
 
@@ -4172,6 +4178,12 @@ public final class GuiService {
     ReportDeskHolder holder = ReportDeskHolder.of(ReportDeskHolder.Type.POST_PROCESS, report.id());
 
     holder.putAttribute("verdict", verdict.name());
+
+    // Execution state is carried on the holder so a re-open after a click keeps the "done"
+    // flags; the layer itself is stateless, so this is the guard against re-running commands.
+    holder.putAttribute("punish-done", String.valueOf(punishDone));
+
+    holder.putAttribute("reward-done", String.valueOf(rewardDone));
 
     Inventory inventory =
         create(
@@ -4205,6 +4217,7 @@ public final class GuiService {
         POST_PROCESS_PUNISH_ALL,
         MessageKeys.GUI_POST_PROCESS_PUNISH_ALL_NAME,
         MessageKeys.GUI_POST_PROCESS_PUNISH_ALL_LORE,
+        punishDone,
         info);
 
     renderPostProcessRole(inventory, reward, POST_PROCESS_REWARD_LABEL, POST_PROCESS_REWARD_SLOTS,
@@ -4214,6 +4227,7 @@ public final class GuiService {
         POST_PROCESS_REWARD_ALL,
         MessageKeys.GUI_POST_PROCESS_REWARD_ALL_NAME,
         MessageKeys.GUI_POST_PROCESS_REWARD_ALL_LORE,
+        rewardDone,
         info);
 
     inventory.setItem(
@@ -4247,6 +4261,7 @@ public final class GuiService {
       int allSlot,
       String allNameKey,
       String allLoreKey,
+      boolean done,
       Map<String, String> info) {
 
     if (commands.isEmpty()) {
@@ -4282,6 +4297,19 @@ public final class GuiService {
           plugin.messages()
               .component(
                   MessageKeys.GUI_POST_PROCESS_COMMAND_MORE, Map.of("count", String.valueOf(remaining))));
+    }
+
+    // A finished role shows a dimmed, non-actionable marker instead of the live "run all" button,
+    // so the panel re-open after a click cannot be clicked into a second execution.
+    if (done) {
+
+      allLoreList.add(plugin.messages().component(MessageKeys.GUI_POST_PROCESS_ALREADY_EXECUTED));
+
+      inventory.setItem(
+          allSlot,
+          item(Material.GRAY_DYE, component(allNameKey), allLoreList));
+
+      return;
     }
 
     inventory.setItem(
@@ -4330,6 +4358,15 @@ public final class GuiService {
             ? PostProcessService.Role.PUNISH
             : PostProcessService.Role.REWARD;
 
+    boolean punishDone = "true".equals(holder.attribute("punish-done"));
+
+    boolean rewardDone = "true".equals(holder.attribute("reward-done"));
+
+    // Guard against re-running: once a role has been executed in this panel session its button is
+    // dimmed (see renderPostProcessRole) and clicking it again must not dispatch commands a second
+    // time. The layer itself is stateless, so this flag on the holder is the only memory.
+    boolean alreadyDone = role == PostProcessService.Role.PUNISH ? punishDone : rewardDone;
+
     Report report = plugin.repository().get(holder.reportId()).orElse(null);
 
     if (report == null) {
@@ -4341,7 +4378,18 @@ public final class GuiService {
       return;
     }
 
-    Verdict verdict = Verdict.parse(holder.attribute("verdict", Verdict.RESOLVED.name()));
+    if (alreadyDone) {
+
+      play(player, plugin.config().gui().soundClick());
+
+      send(player, MessageKeys.GUI_POST_PROCESS_ALREADY_EXECUTED, Map.of("id", String.valueOf(report.id())));
+
+      openPostProcess(player, report, verdictOf(holder), player.getName(), punishDone, rewardDone);
+
+      return;
+    }
+
+    Verdict verdict = verdictOf(holder);
 
     int executed = plugin.postProcess().execute(role, report, verdict, player);
 
@@ -4356,9 +4404,23 @@ public final class GuiService {
             "id", String.valueOf(report.id()),
             "count", String.valueOf(executed)));
 
-    // Re-render so the templates still show; a second click on the same button is idempotent
-    // (the layer is stateless - commands are re-run), which is acceptable for a manual action.
-    openPostProcess(player, report, verdict, player.getName());
+    // Mark the executed role as done so the re-opened panel dims its button and a second click
+    // cannot re-run the commands.
+    if (role == PostProcessService.Role.PUNISH) {
+
+      punishDone = true;
+
+    } else {
+
+      rewardDone = true;
+    }
+
+    openPostProcess(player, report, verdict, player.getName(), punishDone, rewardDone);
+  }
+
+  private static Verdict verdictOf(ReportDeskHolder holder) {
+
+    return Verdict.parse(holder.attribute("verdict", Verdict.RESOLVED.name()));
   }
 
   private void clickDelete(Player player, ReportDeskHolder holder, int slot) {

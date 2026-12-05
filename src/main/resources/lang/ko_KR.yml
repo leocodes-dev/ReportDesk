@@ -405,6 +405,7 @@ gui:
   post-process-skipped: '<gray>신고 #%id% 의 처벌 / 보상을 건너뛰었습니다.'
   post-process-punish-done: '<green>#%id% 에 %count% 건의 처벌을 실행했습니다.'
   post-process-reward-done: '<green>#%id% 신고자에게 %count% 건의 보상을 실행했습니다.'
+  post-process-already-executed: '<gray>실행됨입니다. 중복 클릭하지 마세요.'
   notes-title: '<dark_aqua>신고 #%id% <dark_gray>» <gray>메모'
   notes-item-name: '<white>%author% <dark_gray>| <gray>%time%'
   notes-item-lore:

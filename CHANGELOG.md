@@ -11,6 +11,27 @@
 
 ### 1.3.0 更新一览（2026-11-21，持续更新中）
 
+### 一键处罚 / 奖励面板健壮性修复 + 通知 Folia region 路由（修复 / 安全，2026-12-05）
+
+ReportDesk 1.3.0（未发布）修复了一键「处罚 / 奖励」面板的三处健壮性问题，并对管理通知的 Folia region 线程模型做了一致性强化。三处修复：其一，「一键全部执行」按钮过去没有记忆已执行状态，管理员在 300ms 管理冷却过后再次点击会把封禁 / 扣物等预设命令**重复执行**，现改为把每侧的完成标记挂在 `ReportDeskHolder` 上，执行后该侧按钮置灰为「已执行」且再次点击不再下发命令；其二，面板每条命令过去只写一条「共 N 条」的合并审计，无法追溯到底执行了哪几条，现改为**逐条**写审计并记录解析后的具体命令，与 `PunishmentService` 的审计粒度对齐；其三，`execute` 过去无论主线程与否都返回「计划条数」，现主线程（GUI 正常路径）返回**实际执行数**，音效与提示更准确。同时对 `NotificationService#sendStaff` 做 Folia region 路由：玩家侧 `sendMessage` 现在按管理员逐一投递到各自 region（与 `playStaffSound` 既有模式一致），控制台消息保持全局线程，消除 Folia 上跨 region 发聊天消息的 region 违规。
+
+ReportDesk 1.3.0 (unreleased) hardens the one-click "punish / reward" post-processing panel with three fixes and strengthens Folia region-thread consistency in admin notifications. The three fixes: (1) the "run all" button previously kept no executed-state, so after the 300 ms admin cooldown an admin could re-click and **re-execute** ban/inventory-type commands; the per-side done flag is now carried on the `ReportDeskHolder`, and after execution the button is dimmed to "already executed" so a second click dispatches nothing; (2) the panel previously wrote a single consolidated "N commands" audit line that could not trace which commands actually ran, and now writes **one audit line per command** with the resolved command, matching `PunishmentService` granularity; (3) `execute` previously returned the "planned" count regardless of thread, and now returns the **actual executed count** on the main thread (the normal GUI path), making the sound and message accurate. In addition, `NotificationService#sendStaff` now routes player `sendMessage` calls per admin to their owning region on Folia (mirroring the existing `playStaffSound` pattern), while the console message stays on the global thread, removing the cross-region chat-send region violation.
+
+**修复**
+- 一键处罚 / 奖励面板防重复执行：`openPostProcess` 增加 `punishDone` / `rewardDone` 参数，`clickPostProcess` 把每侧完成状态存进 `ReportDeskHolder`（`punish-done` / `reward-done`）；已执行的一侧按钮渲染为灰色 `GRAY_DYE` 并在 lore 追加「已执行」提示（新键 `gui.post-process-already-executed`），再次点击仅重开面板、不下发命令。
+- `PostProcessService#execute` 审计粒度对齐 `PunishmentService`：每条命令解析成功后各写一条 `POST_PROCESS_PUNISH` / `POST_PROCESS_REWARD` 审计（含解析后的具体命令），替代过去单一的 `commands=N` 合并条目。
+- `PostProcessService#execute` 返回值语义修正：主线程（GUI 正常路径）同步执行并返回**实际执行数**；离主线程时调度到下一 tick 并返回**计划数**（Javadoc 已说明两种语义）。
+- `NotificationService#sendStaff` Folia region 路由：管理员侧 `sendMessage` 经 `TaskScheduler#forPlayer` 投递到各自 region；控制台 `sendMessage` 保持全局线程（非实体，Folia 上安全）。与 `playStaffSound` 既有模式一致，非 Folia 核心零行为变化。
+
+**i18n**
+- 新增 1 个 GUI 文案键 `gui.post-process-already-executed`，同步进入全部 12 个 `lang/*.yml`（`MessagesTest` 键完整性校验通过）。
+
+**测试**
+- `./gradlew clean test build` 全绿（343 项）；`GuiServicePostProcessTest` / `PostProcessServiceTest` / `PostProcessConfigTest` 既有用例全部保持通过。
+
+**安全**
+- 面板执行仍走 `reportdesk.admin.close` 权限 + 300ms 管理限流 + 异步审计（AGENTS 第 6 / 7 条）；防重复执行消除了封禁 / 扣物类命令被误触重复执行的风险。
+
 ### 结案后一键「处罚 / 奖励」操作面板（P2#21，增强层，2026-12-05）
 
 ReportDesk 1.3.0（未发布）新增「结案后一键操作面板」：当管理员把某条举报判为**成立（RESOLVED）**、且增强层 `post-process.enabled` 开启并配置了至少一条模板时，关单完成后会立即弹出一个确认面板——上半区是**对「被举报玩家」的预设处罚模板**，下半区是**对「举报人」的预设奖励模板**，管理员可分别「一键全部执行」，也可以直接**跳过**（不执行任何命令）。面板沿用既有的三层卡片边框与统一导航栏；每条执行都会写异步审计日志（`POST_PROCESS_PUNISH` / `POST_PROCESS_REWARD`）。该层默认关闭、入口仅一次开关判断即短路，关闭时关单行为与旧版完全一致。

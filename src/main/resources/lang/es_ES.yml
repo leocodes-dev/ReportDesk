@@ -405,6 +405,7 @@ gui:
   post-process-skipped: '<gray>Se omitió la sanción / recompensa de la denuncia #%id%.'
   post-process-punish-done: '<green>Se activaron %count% sanción(es) para #%id%.'
   post-process-reward-done: '<green>Se activaron %count% recompensa(s) para el denunciante de #%id%.'
+  post-process-already-executed: '<gray>Ya ejecutado - no pulses dos veces.'
   notes-title: '<dark_aqua>Denuncia #%id% <dark_gray>» <gray>Notas'
   notes-item-name: '<white>%author% <dark_gray>| <gray>%time%'
   notes-item-lore:
