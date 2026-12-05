@@ -11,6 +11,30 @@
 
 ### 1.3.0 更新一览（2026-11-21，持续更新中）
 
+### 补齐 Folia region-thread 残留违规（兼容性，2026-12-05）
+
+ReportDesk 1.3.0（未发布）在已有 Folia 修复（F-1~F-7）基础上，补齐了三处仍会把实体操作留在全局线程、从而触发 Folia region 违规的调用点：GUI 详情页与玩家档案页的「传送到目标」按钮，以及通知层面向玩家实体的聊天消息发送。两处传送按钮过去直接 `player.teleport(target.getLocation())`，在目标处于其他 region 时读取位置并跨区传送；现在统一改为「目标 region 读取位置/在线状态 → 管理员 region 执行传送与反馈」的两跳路由，非 Folia 核心保持原同步行为不变。通知层过去在 `runSync`（Folia 即全局线程）任务内对举报人、被举报目标、全服广播、定向指派与关注者逐个 `sendMessage`；现新增 `playerMessage` / `playSoundForPlayer` 两个 region 感知辅助方法，Folia 上按玩家归属 region 路由、其余核心退化为同步直发，`sendStaff` / `playStaffSound` 同步收敛到这两条路径。`/reports tp` 的收尾改读预取的 `targetName` / 在线标志，避免在传送线程再读跨区目标实体。另将管理端与玩家端 Tab 补全的举报 ID 遍历由全量 `all()`（复制+排序）改为未排序的 `snapshot()`，按键开销降为线性。
+
+ReportDesk 1.3.0 (unreleased), building on the earlier Folia fixes (F-1~F-7), closes three remaining call sites that still left entity operations on the global thread and thus violated Folia region rules: the "teleport to target" buttons on the GUI detail and player-profile pages, and player-entity chat sends in the notification layer. Both teleport buttons previously called `player.teleport(target.getLocation())` directly, reading the target's location and teleporting across regions when the target lived in another region; they now use a two-hop route ("read location/online state on the target's region, then perform the teleport and feedback on the admin's region") while non-Folia cores keep the original synchronous behaviour. The notification layer used to call `sendMessage` on the reporter, the reported target, the server-wide broadcast, the targeted assignee and watchers inside `runSync` tasks (the global thread on Folia); it now adds region-aware `playerMessage` / `playSoundForPlayer` helpers that route to each player's owning region on Folia and degrade to plain synchronous sends elsewhere, with `sendStaff` / `playStaffSound` consolidated onto the same paths. The `/reports tp` finish step now reads a pre-captured target name / online flag instead of touching the cross-region target entity on the teleport thread. Admin and player tab-completion now walks the unsorted `snapshot()` instead of the full `all()` copy-and-sort, making each keypress linear.
+
+**修复**
+- GUI 详情页（`DETAIL_TELEPORT_SLOT`）与玩家档案页（`case 28`）的传送按钮在 Folia 上改为两跳 region 路由，非 Folia 行为不变。
+- 通知层面向玩家实体的 4 类 `sendMessage`（全服广播、举报人、被举报目标、定向指派）与关注者提醒统一改走 region 感知的 `playerMessage`，Folia 不再在 global 线程对实体发消息。
+
+**优化**
+- `sendStaff` / `playStaffSound` 收敛到 `playerMessage` / `playSoundForPlayer` 两条 region 感知路径，消除重复的分流代码。
+- `/reports tp` 收尾读取预取的 `targetName` 与在线标志，避免在传送线程再读跨区目标实体。
+- 管理端 `reportIds()` 与玩家端 `ownReportIds()` 改用未排序 `snapshot()` 遍历，Tab 补全按键开销由全量复制+排序降为线性。
+
+**配置**
+- 无新增配置项；所有改动均为线程/性能路径，业务阈值不变。
+
+**安全**
+- 不涉及权限或输入校验变化。
+
+**测试**
+- `./gradlew test build` 全绿，全部既有测试通过；改动均在非 Folia 核心退化为原同步行为，Spigot/Paper/Purpur 零行为变化。
+
 ### 修复 Paper 1.21.11 点击 GUI 报错（兼容性，2026-12-05）
 
 ReportDesk 1.3.0（未发布）修复了一个在 Paper 1.21.11 上点击任意 GUI 都会抛 `IncompatibleClassChangeError: Found interface org.bukkit.inventory.InventoryView, but class was expected` 的严重兼容性问题。Paper 在 1.21 系列把 `InventoryView` 从抽象类改成了接口，而插件基于 1.20.1 API 编译，`event.getView().getTopInventory()` 会生成针对 class 的 `invokevirtual` 指令，运行时遇到 interface 即失败，导致所有 GUI 按钮失效。现在全部改用 `InventoryEvent#getInventory()`（声明在稳定的 `InventoryEvent` 类上，语义同样返回顶层 inventory），覆盖点击监听、拖拽监听与 `GuiService#handleClick` 的 4 处调用。

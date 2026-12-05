@@ -690,33 +690,45 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     if (plugin.taskScheduler().isFolia()) {
 
-      // Reading the target's location and teleporting the admin are both region-bound on Folia:
-      // read the location on the target's region, then run the teleport on the admin's region.
-      // Folia's teleport machinery handles the cross-region placement itself.
+      // Reading the target's location/online state and teleporting the admin are both
+      // region-bound on Folia: capture what we need on the target's region, then run the
+      // teleport on the admin's region. Folia's teleport machinery handles the cross-region
+      // placement itself.
       plugin
           .taskScheduler()
           .forEntity(
               target,
               () -> {
                 final org.bukkit.Location location = target.getLocation();
+                final String targetName = target.getName();
+                final boolean targetOnline = target.isOnline();
 
                 plugin
                     .taskScheduler()
                     .forEntity(
                         player,
-                        () -> finishTeleport(player, location, report, target));
+                        () -> finishTeleport(player, location, report, targetName, targetOnline));
               });
 
       return;
     }
 
-    finishTeleport(player, target.getLocation(), report, target);
+    finishTeleport(
+        player,
+        target.getLocation(),
+        report,
+        target.getName(),
+        target.isOnline());
   }
 
   private void finishTeleport(
-      Player player, org.bukkit.Location location, Report report, Player target) {
+      Player player,
+      org.bukkit.Location location,
+      Report report,
+      String targetName,
+      boolean targetOnline) {
 
-    if (!player.isOnline() || !target.isOnline()) {
+    if (!player.isOnline() || !targetOnline) {
 
       return;
     }
@@ -726,9 +738,9 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
     player.sendMessage(
         plugin
             .messages()
-            .prefixed(MessageKeys.ADMIN_TELEPORTED, Map.of("target", target.getName())));
+            .prefixed(MessageKeys.ADMIN_TELEPORTED, Map.of("target", targetName)));
 
-    plugin.audit("TELEPORT", player, report, target.getName());
+    plugin.audit("TELEPORT", player, report, targetName);
   }
 
   private void evidence(CommandSender sender, String[] args) {
@@ -2641,9 +2653,11 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
   private List<String> reportIds() {
 
+    // Tab completion only needs a handful of ids; walk the unsorted snapshot instead of
+    // all() so every keypress is a linear pass rather than a full copy-and-sort.
     List<String> ids = new ArrayList<>();
 
-    for (Report report : plugin.repository().all()) {
+    for (Report report : plugin.repository().snapshot()) {
 
       ids.add(String.valueOf(report.id()));
 

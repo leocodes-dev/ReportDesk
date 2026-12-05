@@ -67,7 +67,7 @@ public final class NotificationService {
 
             for (Player online : Bukkit.getOnlinePlayers()) {
 
-              online.sendMessage(broadcast);
+              playerMessage(online, broadcast);
             }
           }
 
@@ -132,7 +132,7 @@ public final class NotificationService {
             if (assignee != null
                 && assignee.hasPermission(plugin.config().notifications().staffPermission())) {
 
-              assignee.sendMessage(plugin.messagesFor(assignee).prefixed(key, placeholders));
+              playerMessage(assignee, plugin.messagesFor(assignee).prefixed(key, placeholders));
             }
           }
         });
@@ -269,7 +269,7 @@ public final class NotificationService {
 
     // The reporter's own language (resolved on join); falls back to the default for console-safe
     // senders or when detection is off/unsupported.
-    reporter.sendMessage(plugin.messagesFor(reporter).prefixed(key, placeholders));
+    playerMessage(reporter, plugin.messagesFor(reporter).prefixed(key, placeholders));
   }
 
   /**
@@ -301,7 +301,7 @@ public final class NotificationService {
       return;
     }
 
-    target.sendMessage(plugin.messagesFor(target).prefixed(key, placeholders));
+    playerMessage(target, plugin.messagesFor(target).prefixed(key, placeholders));
   }
 
   /** Extra alert for staff who explicitly follow the reported player. */
@@ -326,7 +326,7 @@ public final class NotificationService {
 
             if (online != null && online.hasPermission("reportdesk.admin")) {
 
-              online.sendMessage(message);
+              playerMessage(online, message);
             }
           }
         });
@@ -338,8 +338,6 @@ public final class NotificationService {
 
     String permission = settings.staffPermission();
 
-    boolean folia = plugin.taskScheduler().isFolia();
-
     for (Player online : Bukkit.getOnlinePlayers()) {
 
       if (!online.hasPermission(permission)) {
@@ -347,28 +345,7 @@ public final class NotificationService {
         continue;
       }
 
-      if (folia) {
-
-        // sendMessage on a player is an entity operation; on Folia it must run on the player's
-        // owning region. This task runs on the global thread, so route each staff member's chat
-        // message to their region (mirroring playStaffSound).
-        plugin
-            .taskScheduler()
-            .forPlayer(
-                online.getUniqueId(),
-                () -> {
-                  Player current = Bukkit.getPlayer(online.getUniqueId());
-
-                  if (current != null && current.isOnline()) {
-
-                    current.sendMessage(message);
-                  }
-                });
-
-        continue;
-      }
-
-      online.sendMessage(message);
+      playerMessage(online, message);
     }
 
     // The console sender is not an entity; it is safe on the global thread even under Folia.
@@ -384,8 +361,6 @@ public final class NotificationService {
 
     String sound = settings.staffSound();
 
-    boolean folia = plugin.taskScheduler().isFolia();
-
     for (Player online : Bukkit.getOnlinePlayers()) {
 
       if (!online.hasPermission(settings.staffPermission())) {
@@ -393,41 +368,88 @@ public final class NotificationService {
         continue;
       }
 
-      if (folia) {
+      playSoundForPlayer(online, sound);
+    }
+  }
 
-        // playSound is an entity operation that must run on the player's owning region, but this
-        // task runs on the global thread, so route each staff member's sound to their region.
-        plugin
-            .taskScheduler()
-            .forPlayer(
-                online.getUniqueId(),
-                () -> {
-                  Player current = Bukkit.getPlayer(online.getUniqueId());
+  /**
+   * Sends a chat message to a specific player, region-aware. On Folia a chat message is an
+   * entity operation that must run on the player's owning region, so the send is routed there; on
+   * other cores it is a plain synchronous send. Safe to call from the global (or any) thread.
+   */
+  private void playerMessage(Player player, String message) {
 
-                  if (current != null) {
+    if (player == null) {
 
-                    try {
+      return;
+    }
 
-                      current.playSound(current.getLocation(), sound, 0.8f, 1.2f);
+    if (plugin.taskScheduler().isFolia()) {
 
-                    } catch (RuntimeException ignored) {
+      plugin
+          .taskScheduler()
+          .forPlayer(
+              player.getUniqueId(),
+              () -> {
+                Player current = Bukkit.getPlayer(player.getUniqueId());
 
-                      // Invalid sound configured; do not break notifications.
-                    }
-                  }
-                });
+                if (current != null && current.isOnline()) {
 
-        continue;
-      }
+                  current.sendMessage(message);
+                }
+              });
 
-      try {
+      return;
+    }
 
-        online.playSound(online.getLocation(), sound, 0.8f, 1.2f);
+    player.sendMessage(message);
+  }
 
-      } catch (RuntimeException ignored) {
+  /**
+   * Plays a sound for a specific player, region-aware. On Folia the entity play is routed to the
+   * player's owning region; on other cores it is a plain synchronous play.
+   */
+  private void playSoundForPlayer(Player player, String sound) {
 
-        // Invalid sound configured; do not break notifications.
-      }
+    if (player == null) {
+
+      return;
+    }
+
+    if (plugin.taskScheduler().isFolia()) {
+
+      plugin
+          .taskScheduler()
+          .forPlayer(
+              player.getUniqueId(),
+              () -> {
+                Player current = Bukkit.getPlayer(player.getUniqueId());
+
+                if (current == null) {
+
+                  return;
+                }
+
+                try {
+
+                  current.playSound(current.getLocation(), sound, 0.8f, 1.2f);
+
+                } catch (RuntimeException ignored) {
+
+                  // Invalid sound configured; do not break notifications.
+                }
+              });
+
+      return;
+    }
+
+    try {
+
+      player.playSound(player.getLocation(), sound, 0.8f, 1.2f);
+
+    } catch (RuntimeException ignored) {
+
+      // Invalid sound configured; do not break notifications.
     }
   }
 

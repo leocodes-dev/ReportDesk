@@ -4018,6 +4018,46 @@ public final class GuiService {
           return;
         }
 
+        if (plugin.taskScheduler().isFolia()) {
+
+          // Folia: reading the target's location and teleporting the admin are both
+          // region-bound, so read the location on the target's region, then run the
+          // teleport and the follow-up feedback on the admin's own region. Folia's
+          // teleport machinery handles the cross-region placement.
+          plugin
+              .taskScheduler()
+              .forEntity(
+                  target,
+                  () -> {
+                    final org.bukkit.Location location = target.getLocation();
+                    final String targetName = target.getName();
+
+                    plugin
+                        .taskScheduler()
+                        .forEntity(
+                            player,
+                            () -> {
+                              if (!player.isOnline()) {
+
+                                return;
+                              }
+
+                              player.teleport(location);
+
+                              play(player, plugin.config().gui().soundSuccess());
+
+                              send(
+                                  player,
+                                  MessageKeys.ADMIN_TELEPORTED,
+                                  Map.of("target", targetName));
+
+                              plugin.audit("TELEPORT", player, report, targetName);
+                            });
+                  });
+
+          return;
+        }
+
         player.teleport(target.getLocation());
 
         play(player, plugin.config().gui().soundSuccess());

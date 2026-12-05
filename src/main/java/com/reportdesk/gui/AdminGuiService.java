@@ -2568,6 +2568,41 @@ public final class AdminGuiService {
           return;
         }
 
+        if (plugin.taskScheduler().isFolia()) {
+
+          // Folia: the target's location must be read on the target's region, and the
+          // admin's teleport/feedback must run on the admin's own region. Read first,
+          // then hop to the admin's region to finish.
+          plugin
+              .taskScheduler()
+              .forEntity(
+                  target,
+                  () -> {
+                    final org.bukkit.Location location = target.getLocation();
+
+                    plugin
+                        .taskScheduler()
+                        .forEntity(
+                            player,
+                            () -> {
+                              if (!player.isOnline()) {
+
+                                return;
+                              }
+
+                              player.teleport(location);
+
+                              plugin.audit("TELEPORT", player, 0L, name);
+
+                              send(player, MessageKeys.ADMIN_TELEPORTED, Map.of("target", name));
+
+                              openPlayer(player, name);
+                            });
+                  });
+
+          return;
+        }
+
         player.teleport(target.getLocation());
 
         plugin.audit("TELEPORT", player, 0L, name);
