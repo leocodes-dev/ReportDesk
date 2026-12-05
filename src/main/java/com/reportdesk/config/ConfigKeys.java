@@ -18,11 +18,13 @@
 
 package com.reportdesk.config;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
-
 /**
  * Registry of every scalar setting that can be viewed and edited in game.
  *
@@ -277,6 +279,8 @@ public final class ConfigKeys {
               config -> config.evidence().autoDetect().chatSpamThreshold()),
           bool("punishments.enabled", config -> config.punishments().enabled()),
           bool("post-process.enabled", config -> config.postProcess().enabled()),
+          intKey("post-process.max-per-command", config -> config.postProcess().maxPerCommand()),
+          bool("bedrock-forms.enabled", config -> config.bedrockForms().enabled()),
           bool("audit.enabled", config -> config.audit().enabled()),
           intKey("audit.retention-days", config -> config.audit().retentionDays()),
           intKey("audit.page-size", config -> config.audit().pageSize()),
@@ -332,6 +336,53 @@ public final class ConfigKeys {
 
   private ConfigKeys() {}
 
+  /**
+   * Path -> key index, built once at class-load time. {@link #find} is on the hot path of
+   * {@code /reports config set} and the in-game editor's key lookup, so the linear scan over every
+   * registered key on each call is collapsed into a single map probe.
+   */
+  private static final Map<String, ConfigKey> BY_PATH;
+
+  /**
+   * Section -> keys grouped at class-load time, so {@link #sections()} and {@link #inSection} do
+   * not re-filter the whole registry on every admin-config page render.
+   */
+  private static final Map<String, List<ConfigKey>> BY_SECTION;
+
+  static {
+
+    Map<String, ConfigKey> byPath = new LinkedHashMap<>(KEYS.size() * 2);
+
+    Map<String, List<ConfigKey>> bySection = new LinkedHashMap<>();
+
+    for (ConfigKey key : KEYS) {
+
+      byPath.put(key.path(), key);
+
+      String section = sectionOf(key.path());
+
+      bySection.computeIfAbsent(section, ignored -> new ArrayList<>()).add(key);
+    }
+
+    BY_PATH = Map.copyOf(byPath);
+
+    Map<String, List<ConfigKey>> frozen = new LinkedHashMap<>(bySection.size());
+
+    for (Map.Entry<String, List<ConfigKey>> entry : bySection.entrySet()) {
+
+      frozen.put(entry.getKey(), List.copyOf(entry.getValue()));
+    }
+
+    BY_SECTION = Map.copyOf(frozen);
+  }
+
+  private static String sectionOf(String path) {
+
+    int dot = path.indexOf('.');
+
+    return dot < 0 ? GENERAL_SECTION : path.substring(0, dot);
+  }
+
   public static List<ConfigKey> all() {
 
     return KEYS;
@@ -344,17 +395,7 @@ public final class ConfigKeys {
       return Optional.empty();
     }
 
-    String normalized = path.trim().toLowerCase(Locale.ROOT);
-
-    for (ConfigKey key : KEYS) {
-
-      if (key.path().equals(normalized)) {
-
-        return Optional.of(key);
-      }
-    }
-
-    return Optional.empty();
+    return Optional.ofNullable(BY_PATH.get(path.trim().toLowerCase(Locale.ROOT)));
   }
 
   public static List<String> paths() {
@@ -373,16 +414,7 @@ public final class ConfigKeys {
    */
   public static List<String> sections() {
 
-    java.util.LinkedHashSet<String> sections = new java.util.LinkedHashSet<>();
-
-    for (ConfigKey key : KEYS) {
-
-      int dot = key.path().indexOf('.');
-
-      sections.add(dot < 0 ? GENERAL_SECTION : key.path().substring(0, dot));
-    }
-
-    return List.copyOf(sections);
+    return new ArrayList<>(BY_SECTION.keySet());
   }
 
   public static List<ConfigKey> inSection(String section) {
@@ -394,14 +426,9 @@ public final class ConfigKeys {
 
     String normalized = section.trim().toLowerCase(Locale.ROOT);
 
-    if (GENERAL_SECTION.equals(normalized)) {
+    List<ConfigKey> keys = BY_SECTION.get(normalized);
 
-      return KEYS.stream().filter(key -> key.path().indexOf('.') < 0).toList();
-    }
-
-    String prefix = normalized + ".";
-
-    return KEYS.stream().filter(key -> key.path().startsWith(prefix)).toList();
+    return keys == null ? List.of() : keys;
   }
 
   private static ConfigKey bool(String path, Function<PluginConfig, Object> getter) {

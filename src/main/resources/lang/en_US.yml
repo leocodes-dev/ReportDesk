@@ -782,6 +782,7 @@ gui:
       evidence: 'What evidence is captured, how long it is kept and auto detection.'
       punishments: 'Whether closing a report can run configured punishment commands.'
       post-process: 'After a report is confirmed resolved, a one-click panel to punish the reported player and/or reward the reporter (enhancement layer, off by default).'
+      bedrock-forms: 'Native Bedrock Edition form adaptation (requires Geyser + Floodgate + Cumulus; enhancement layer, off by default).'
       audit: 'Audit log toggles, retention and paging.'
       security: 'Input lengths, note limits and player name validation.'
       config-editor: 'Toggles, backups and input limits for editing config.yml in game.'
@@ -937,6 +938,9 @@ Detect Java Client Language
         enabled: 'Enable Punishments'
       post-process:
         enabled: 'Enable Post-Processing Panel'
+        max-per-command: 'Max Per-Template Length'
+      bedrock-forms:
+        enabled: 'Enable Bedrock Forms'
       audit:
         enabled: 'Enable Audit Log'
         retention-days: 'Audit Retention Days'
@@ -1123,6 +1127,9 @@ Probe Java clients for their system region language (best-effort).
         enabled: 'Allow configured punishment commands to run when a report is closed.'
       post-process:
         enabled: 'After a report is confirmed resolved, show a panel that can one-click run preset punishment templates (against the reported player) and reward templates (against the reporter), or skip. Enhancement layer, off by default.'
+        max-per-command: 'Maximum length in characters of a single post-process punishment / reward template; longer text is truncated. Invalid values fall back to the default 200, capped at 2000.'
+      bedrock-forms:
+        enabled: 'Enable native Bedrock Edition form adaptation (requires Geyser + Floodgate + Cumulus on the server) so Bedrock clients can submit and view reports through native forms. Java Edition is unaffected. Enhancement layer, off by default.'
       audit:
         enabled: 'Record admin actions and config changes.'
         retention-days: 'How many days audit entries stay in storage.'
@@ -1280,6 +1287,7 @@ Probe Java clients for their system region language (best-effort).
       evidence: 'Evidence'
       punishments: 'Punishments'
       post-process: 'Post-Processing Actions'
+      bedrock-forms: 'Bedrock Forms'
       audit: 'Audit'
       smart-priority: 'Smart Priority'
 

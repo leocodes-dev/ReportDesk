@@ -243,6 +243,18 @@ public final class GuiService {
   /** Resolved four-corner accent material (defaults to a crisp white bevel). */
   private Material frameCornerMaterial = FRAME_CORNER_GLASS;
 
+  /**
+   * Pre-built base stack for each frame tier, rebuilt only when the live config changes. The
+   * frame fill clones one of these per empty slot instead of constructing a fresh ItemStack and
+   * ItemMeta for ~50 slots on every panel open / page turn; the cloned stacks are behaviour-
+   * identical (same material, display name and empty lore).
+   */
+  private ItemStack frameBorderStack;
+
+  private ItemStack framePanelStack;
+
+  private ItemStack frameCornerStack;
+
   public GuiService(ReportDeskPlugin plugin) {
 
     this.plugin = plugin;
@@ -5274,13 +5286,16 @@ public final class GuiService {
       // the rest of the perimeter takes the brand light-blue border so the whole panel reads
       // as one bordered card, and the interior background stays a soft neutral so the content
       // items stand out instead of sinking into a sea of one colour.
+      //
+      // Each tier's base stack is pre-built (refreshFrameMaterials) and cloned here, so a panel
+      // open allocates only the per-slot clones and not a fresh ItemStack + ItemMeta each.
 
-      Material material =
+      ItemStack base =
           isFrameCorner(slot)
-              ? frameCornerMaterial
-              : (isFrameBorder(slot) ? frameBorderMaterial : framePanelMaterial);
+              ? frameCornerStack
+              : (isFrameBorder(slot) ? frameBorderStack : framePanelStack);
 
-      inventory.setItem(slot, item(material, " ", List.of()));
+      inventory.setItem(slot, base.clone());
     }
   }
 
@@ -5364,6 +5379,14 @@ public final class GuiService {
     this.framePanelMaterial = panel;
 
     this.frameCornerMaterial = corner;
+
+    // Rebuild the per-tier base stacks so the frame fill can clone them instead of
+    // re-constructing an ItemStack + ItemMeta for every empty slot on each render.
+    this.frameBorderStack = item(border, " ", List.of());
+
+    this.framePanelStack = item(panel, " ", List.of());
+
+    this.frameCornerStack = item(corner, " ", List.of());
   }
 
   /**

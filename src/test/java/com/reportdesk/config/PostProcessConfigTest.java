@@ -143,6 +143,32 @@ class PostProcessConfigTest {
             .anyMatch(k -> k.path().equals("post-process.enabled")));
   }
 
+  @Test
+  void postProcessMaxPerCommandAndBedrockFormsAreReloadableConfigKeys() {
+
+    var maxPerCommand = ConfigKeys.find("post-process.max-per-command");
+
+    assertTrue(maxPerCommand.isPresent(), "post-process.max-per-command must be editable in game");
+
+    assertEquals(ConfigKey.Kind.INTEGER, maxPerCommand.get().kind());
+
+    assertFalse(maxPerCommand.get().restartRequired());
+
+    var bedrock = ConfigKeys.find("bedrock-forms.enabled");
+
+    assertTrue(bedrock.isPresent(), "bedrock-forms.enabled must be editable in game");
+
+    assertEquals(ConfigKey.Kind.BOOLEAN, bedrock.get().kind());
+
+    assertFalse(bedrock.get().restartRequired());
+
+    // The new bedrock-forms section is reachable from the in-game editor.
+    assertTrue(
+        ConfigKeys.inSection("bedrock-forms")
+            .stream()
+            .anyMatch(k -> k.path().equals("bedrock-forms.enabled")));
+  }
+
   private static MapConfigSource bundledConfig() {
 
     try (InputStream input = PostProcessConfigTest.class.getResourceAsStream("/config.yml")) {

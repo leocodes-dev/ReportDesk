@@ -52,6 +52,11 @@ public final class ReportViewService {
 
   private volatile long lastTrendComputedAt;
 
+  /** 60-second TTL cache of the full statistics aggregation; guarded by {@code this}. */
+  private volatile ReportStats cachedStats;
+
+  private volatile long cachedStatsAt;
+
   public ReportViewService(ReportDeskPlugin plugin) {
 
     this.plugin = plugin;
@@ -276,6 +281,31 @@ public final class ReportViewService {
    * trend window (roadmap P2#9); the trend aggregation itself is cached for 60 seconds so
    * repeated invocations do not re-scan the snapshot.
    */
+  /**
+   * The full statistics aggregation, cached for 60 seconds so repeated {@code /reports stats}
+   * calls and admin-GUI stat-page opens do not re-scan the whole repository. Same pattern and
+   * invalidation as the trend cache; a repository change that matters here is itself a write that
+   * resets the 60-second window, so a stale read is at most 60s old.
+   */
+  public ReportStats cachedStats() {
+
+    long now = System.currentTimeMillis();
+
+    synchronized (this) {
+
+      if (cachedStats != null && now - cachedStatsAt < 60_000L) {
+
+        return cachedStats;
+      }
+
+      cachedStats = ReportStats.compute(plugin.repository().snapshot());
+
+      cachedStatsAt = now;
+
+      return cachedStats;
+    }
+  }
+
   public void sendStats(CommandSender sender, Integer trendDaysOverride) {
 
     if (sender == null) {
@@ -286,7 +316,7 @@ public final class ReportViewService {
     Messages messages = plugin.messages();
 
     // Unsorted snapshot: the statistics pass does not need the newest-first order.
-    ReportStats stats = ReportStats.compute(plugin.repository().snapshot());
+    ReportStats stats = cachedStats();
 
     sender.sendMessage(messages.component(MessageKeys.ADMIN_STATS_HEADER, Map.of()));
 

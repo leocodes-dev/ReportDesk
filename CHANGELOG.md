@@ -11,6 +11,23 @@
 
 ### 1.3.0 更新一览（2026-11-21，持续更新中）
 
+### 游戏内配置覆盖补全 + 配置键索引 O(1)（配置 / 性能，2026-12-05）
+
+ReportDesk 1.3.0（未发布）补全了「config.yml 可改项 vs 游戏内可改项」的两处遗漏，并把在线配置编辑器的键查找从线性扫描优化为 O(1)。经逐项核对 `PluginConfig` / `ConfigLoader` 的全部可配置项与 `ConfigKeys` 注册表，确认 `bedrock-forms.enabled`（基岩版表单总开关）与 `post-process.max-per-command`（结案后一键处罚 / 奖励的单条模板长度上限）此前只存在于 config.yml、无法在 `/reports config set` 或管理 GUI 里热改，本批次将其注册为可热切换键并补齐 12 语言 `config-label` / `config-desc`（其中 `bedrock-forms` 成为首个带本地化的新 section）。同时 `ConfigKeys` 在类加载时预建「路径 → 键」与「区段 → 键组」两张索引，`find` / `sections` / `inSection` 由每次 O(n) 全表扫描降为 O(1)，键对象与语义完全不变；四类「结构项」（举报分类、处罚 / 奖励命令列表、违禁词）维持既有设计仅文件可编辑，不变。
+
+ReportDesk 1.3.0 (unreleased) closes two gaps between "editable in config.yml" and "editable in game" and makes the online config editor's key lookup O(1). After cross-checking every configurable field in `PluginConfig` / `ConfigLoader` against the `ConfigKeys` registry, two scalar keys were found to be file-only: `bedrock-forms.enabled` (Bedrock-forms master switch) and `post-process.max-per-command` (per-template length cap for the post-processing panel). Both are now registered as hot-reloadable keys with full 12-language `config-label` / `config-desc` coverage (`bedrock-forms` becomes the first new section carrying localized text). In the same batch, `ConfigKeys` pre-builds two class-load-time indexes (path -> key and section -> key-group) so `find` / `sections` / `inSection` drop from an O(n) scan of every registered key to O(1), with the key objects and semantics unchanged; the four "structural" settings (report categories, punishment / reward command lists, blocked words) remain intentionally file-only.
+
+**配置**
+- 新增 2 个可热切换配置键：`bedrock-forms.enabled`（boolean）、`post-process.max-per-command`（integer，钳制 1–2000），进 `ConfigKeys` 注册，游戏内 `/reports config set` 与管理 GUI 均可即时修改，`config-label` / `config-desc` 补全 `zh_CN` / `en_US`。
+- `bedrock-forms` 成为首个带本地化的新 section：`section` / `section-desc` 在 `zh_CN` / `en_US` 各补 label + desc，`ConfigLabelsTest` 全键全 section 校验通过。
+- 结构项（`reports.categories.*`、`punishments.*-commands`、`post-process.*-commands`、`security.blocked-words`）维持有意 file-only 设计，不变。
+
+**优化**
+- `ConfigKeys` 类加载时预建 `BY_PATH`（路径 → 键）与 `BY_SECTION`（区段 → 键组）两张不可变索引；`find` 改单探针、`sections` / `inSection` 直接取分组，取代每次对全表流式过滤。键注册表顺序、`ConfigKey` 实例与既有行为均不变。
+
+**测试**
+- `PostProcessConfigTest` 新增 `postProcessMaxPerCommandAndBedrockFormsAreReloadableConfigKeys`（断言两键可 `find`、类型正确、非 restart、`bedrock-forms` 区段可达）；`ConfigKeysTest`（路径唯一且可读默认配置）与 `ConfigLabelsTest`（全键全 section 本地化）既有用例保持通过。`./gradlew clean test build` 全绿。
+
 ### 性能优化：静态文案渲染缓存 + 未处理举报数 O(1)（性能，2026-12-05）
 
 ReportDesk 1.3.0（未发布）对两条高频热点路径做了性能优化，均保持**零行为变化**（纯优化，输出与既有完全一致）。其一，GUI 每次开面板 / 翻页 / 刷新列表都会把同一批**静态**文案（物品名、固定 lore、按钮文字）反复交给 MiniMessage 解析并序列化成 legacy 字符串，属于纯重复计算；现在 `Messages` 增加一个线程安全的静态文案渲染缓存，按模板文本复用已解析的 `Component`，把每次面板的数百次重复解析收敛为每模板一次（带占位符的动态文案不走缓存，行为不变）。其二，「未处理举报数」`ReportRepository#openCount` 过去每次都对全部目标分组求和（O(目标数)），而管理详情 / verdict 屏的「下一条未处理」徽标每次开面板都要读它；现在改为在 `indexOpenAdd` / `indexOpenRemove` 两个唯一增减入口上维护一个原子计数器，查询降为 O(1)。

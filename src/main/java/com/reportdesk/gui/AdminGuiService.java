@@ -763,11 +763,13 @@ public final class AdminGuiService {
       return;
     }
 
-    // This screen shows the full breakdown, so keep the complete compute;
-    // only the unsorted snapshot (no extra copy + sort) is used.
-    List<Report> snapshot = plugin.repository().snapshot();
+    // This screen shows the full breakdown. The aggregation is shared with the /reports stats
+    // command through a 60-second cache, so opening the page does not re-scan the repository.
+    ReportStats stats = plugin.view().cachedStats();
 
-    ReportStats stats = ReportStats.compute(snapshot);
+    // The overdue badge is time-relative (depends on the current wall clock), so it is recomputed
+    // from a fresh snapshot rather than taken from the cached aggregation.
+    List<Report> snapshot = plugin.repository().snapshot();
 
     Map<String, String> placeholders = new LinkedHashMap<>();
 

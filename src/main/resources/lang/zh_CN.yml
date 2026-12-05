@@ -782,6 +782,7 @@ gui:
       evidence: '举报证据的采集范围、保留时间和自动检测。'
       punishments: '举报结案后的联动处罚开关。'
       post-process: '举报结案（核实成立）后弹出的一键处罚 / 奖励操作面板（增强层，默认关闭）。'
+      bedrock-forms: '基岩版原生表单适配（需 Geyser + Floodgate + Cumulus，增强层，默认关闭）。'
       audit: '管理操作审计日志的开关、保留与分页。'
       security: '输入长度、备注上限和玩家名校验。'
       config-editor: '在线修改 config.yml 的开关、备份与输入限制。'
@@ -937,6 +938,9 @@ gui:
         enabled: '启用联动处罚'
       post-process:
         enabled: '启用结案后一键处罚 / 奖励面板'
+        max-per-command: '单条模板最大长度'
+      bedrock-forms:
+        enabled: '启用基岩版表单'
       audit:
         enabled: '启用审计日志'
         retention-days: '审计保留天数'
@@ -1123,6 +1127,9 @@ gui:
         enabled: '举报结案时允许执行配置的处罚命令。'
       post-process:
         enabled: '举报被核实成立后，弹出可一键执行预设处罚（对被举报玩家）与奖励（对举报人）模板的操作面板；也可跳过。增强层，默认关闭。'
+        max-per-command: '结案后一键处罚 / 奖励模板中，单条命令的最大长度（字符），超出部分被截断；非法值回退默认 200，上限 2000。'
+      bedrock-forms:
+        enabled: '启用基岩版原生表单适配（需服务器安装 Geyser + Floodgate + Cumulus），让基岩端玩家用原生表单提交 / 查看举报；Java 端不受影响。增强层，默认关闭。'
       audit:
         enabled: '记录管理操作和配置修改。'
         retention-days: '审计日志在存储中保留的天数。'
@@ -1280,6 +1287,7 @@ gui:
       evidence: '证据采集'
       punishments: '联动处罚'
       post-process: '结案后一键处罚 / 奖励'
+      bedrock-forms: '基岩版表单'
       audit: '审计'
       smart-priority: '智能优先级'
 
