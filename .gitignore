@@ -19,6 +19,9 @@ Thumbs.db
 *.log
 out/
 
+# Local assistant workspace data
+.workbuddy-ai/
+
 # Agnes local working directory
 .agnes/
 build-out.txt

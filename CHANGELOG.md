@@ -35,6 +35,7 @@ ReportDesk 1.3.0 (unreleased) adds a built-in browser admin console: the plugin 
 
 **配置**
 - 新增 `web-api` 配置段及全部阈值（端口、绑定地址、TTL、限流、请求体上限、分页、SSE 心跳、快照上限），代码中无业务魔法数；账号密码仅接受 64 位 SHA-256 摘要。
+- `.gitignore` 忽略本地助手工作区数据目录 `.workbuddy-ai/`，避免开发笔记进入版本库。
 
 **安全**
 - 浏览器账号与权限键（`admin` / `close` / `assign` / `delete` / `config` / `watch` / `evidence` / `maintenance`）独立于 Minecraft 权限；每个会话有请求限流，每个来源 IP 有登录失败限流，token 过期自动清理，摘要比对使用常量时间算法。
