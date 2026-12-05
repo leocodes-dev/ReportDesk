@@ -11,6 +11,38 @@
 
 ### 1.3.0 更新一览（2026-11-21，持续更新中）
 
+### 浏览器网页管理后台（功能 / 安全，2026-12-05）
+
+ReportDesk 1.3.0（未发布）新增插件内置的浏览器管理后台：插件启动时内嵌 HTTP 服务并托管单文件网页，管理员访问 `http://localhost:8888` 即可在浏览器中审核举报、查看玩家档案与统计、维护关注列表、查阅审计日志、热改配置与执行维护操作。所有读写都通过 REST API 调用既有 `ReportService` / `WatchlistService` / `ConfigEditService` 等服务层，网页侧不再包含任何虚构数据；写操作统一调度到服务器主线程，审计与存储沿用既有异步路径。页面按用户要求移除了「提交举报」「我的举报」与「传送到目标」三类管理员不需要的入口，改用 SSE 在举报新增、状态变化和配置变更时自动刷新。浏览器账号独立于 Minecraft 账号，只保存 SHA-256 摘要；未配置账号时首次启动生成随机临时密码并仅在控制台打印一次。默认仅绑定 `127.0.0.1`，管理员可显式改为 `0.0.0.0` 以开放局域网 / 公网访问，并配合账号密码、限流与自身防火墙策略使用。
+
+ReportDesk 1.3.0 (unreleased) adds a built-in browser admin console: the plugin starts an embedded HTTP server and hosts a self-contained page, so administrators can open `http://localhost:8888` to review reports, inspect player profiles and analytics, manage the watchlist, read the audit log, hot-edit configuration and run maintenance tasks. Every read and write goes through REST endpoints that delegate to the existing `ReportService` / `WatchlistService` / `ConfigEditService` layer; the page contains no mock data, writes are dispatched to the server thread, and auditing/storage keep using the established asynchronous paths. Per request the "submit report", "my reports" and "teleport to target" entries were removed, and SSE now refreshes the console automatically on new reports, status changes and config edits. Browser accounts are separate from Minecraft accounts and are stored only as SHA-256 digests; when none are configured the plugin generates a random bootstrap password and prints it once to the console. The listener binds to `127.0.0.1` by default; operators may explicitly set `0.0.0.0` for LAN/public access together with accounts, rate limits and their own firewall policy.
+
+**新增**
+- `com.reportdesk.web` 包：`WebApiServer`（JDK 内置 `HttpServer`，零新增依赖）、`WebApiConfig`、`WebAuth`、`WebDto`、`WebSseHub`。提供登录 / 会话、举报队列与详情、受理 / 释放 / 指派 / 转派 / 结案 / 重开 / 删除 / 备注 / 回复、批量结案、玩家档案、关注列表、审计、配置读写、维护操作、CSV 导出与 SSE 事件流。
+- `src/main/resources/web/index.html`：插件自带网页后台，复用现有视觉样式，所有视图均从真实 API 取数；`web-api.snapshot-limit` 控制一次性传输的举报上限。
+- `config.yml` 新增 `web-api` 段：`enabled`（默认 `true`）、`bind`（默认 `127.0.0.1`）、`port`（默认 `8888`）、`sse-enabled` / `sse-heartbeat-seconds`、`token-ttl-minutes`、`rate-limit-per-minute`、`login-limit-per-minute`、`max-body-bytes`、`page-size`、`snapshot-limit`、`accounts`。旧配置文件启动时自动补齐缺失键，不覆盖已有值。
+- `ReportService` / `WatchlistService` 增加非 Player 身份的重载，网页操作与游戏内命令共用同一套校验、通知与审计规则；`ReportDeskPlugin#auditActor` 提供非玩家操作者的异步审计入口。
+
+**优化**
+- SSE 事件写入串行化到专用单线程池，慢客户端不会阻塞服务器主线程；HTTP 请求线程池改为可增长线程池，避免多个 SSE 连接占满请求处理。
+- 所有涉及 Bukkit 状态的写入与查询统一经 `callOnMain` 调度到服务器线程并带超时保护；静态页面与存储读取只发生在 HTTP 工作线程。
+- 前端保留既有 CSS 与交互结构，仅替换数据层；筛选、分页、图表与详情抽屉继续在浏览器本地渲染，服务端只提供数据。
+
+**修复**
+- 消除原 HTML 中 `mulberry32` 伪随机数据、硬编码 `admin/admin123` 与 `moderator/mod123` 账号、虚构举报 / 审计 / 关注列表，全部改为服务器真实数据。
+- 按需求删除「提交举报」「我的举报」导航与视图，以及详情抽屉中的「传送」按钮和对应处理分支。
+- 修复新增非 Player 审计重载后 `plugin.audit(..., null, ...)` 的重载歧义，统一为 `auditActor`；修复 `bulkClose` web 重载中的残留 Player 变量引用。
+
+**配置**
+- 新增 `web-api` 配置段及全部阈值（端口、绑定地址、TTL、限流、请求体上限、分页、SSE 心跳、快照上限），代码中无业务魔法数；账号密码仅接受 64 位 SHA-256 摘要。
+
+**安全**
+- 浏览器账号与权限键（`admin` / `close` / `assign` / `delete` / `config` / `watch` / `evidence` / `maintenance`）独立于 Minecraft 权限；每个会话有请求限流，每个来源 IP 有登录失败限流，token 过期自动清理，摘要比对使用常量时间算法。
+- SSE 仅通过仅读事件的 query token 建立连接；默认仅监听回环地址，开放 `0.0.0.0` 需管理员显式配置。
+
+**测试**
+- `./gradlew test build` 全绿；生成页通过 JavaScript 语法检查与 DOM 引用一致性检查；构建产物 `ReportDesk-1.0.0.jar` 已确认包含 `web/index.html` 与更新后的 `config.yml`。
+
 ### 游戏内配置覆盖补全 + 配置键索引 O(1)（配置 / 性能，2026-12-05）
 
 ReportDesk 1.3.0（未发布）补全了「config.yml 可改项 vs 游戏内可改项」的两处遗漏，并把在线配置编辑器的键查找从线性扫描优化为 O(1)。经逐项核对 `PluginConfig` / `ConfigLoader` 的全部可配置项与 `ConfigKeys` 注册表，确认 `bedrock-forms.enabled`（基岩版表单总开关）与 `post-process.max-per-command`（结案后一键处罚 / 奖励的单条模板长度上限）此前只存在于 config.yml、无法在 `/reports config set` 或管理 GUI 里热改，本批次将其注册为可热切换键并补齐 12 语言 `config-label` / `config-desc`（其中 `bedrock-forms` 成为首个带本地化的新 section）。同时 `ConfigKeys` 在类加载时预建「路径 → 键」与「区段 → 键组」两张索引，`find` / `sections` / `inSection` 由每次 O(n) 全表扫描降为 O(1)，键对象与语义完全不变；四类「结构项」（举报分类、处罚 / 奖励命令列表、违禁词）维持既有设计仅文件可编辑，不变。

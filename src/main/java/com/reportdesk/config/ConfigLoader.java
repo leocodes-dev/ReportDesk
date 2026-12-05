@@ -20,7 +20,10 @@ package com.reportdesk.config;
 
 import com.reportdesk.core.ReportCategory;
 import com.reportdesk.core.ReportPriority;
+import com.reportdesk.web.WebApiConfig;
+import com.reportdesk.web.WebApiConfig.WebAccount;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -113,6 +116,8 @@ public final class ConfigLoader {
     ConfigSource security = root.section("security");
 
     ConfigSource bedrockForms = root.section("bedrock-forms");
+
+    ConfigSource webApi = root.section("web-api");
 
     ConfigSource smartRoot = root.section("smart-priority");
 
@@ -410,6 +415,8 @@ public final class ConfigLoader {
             bool(languageDetection, "per-player-enabled", true),
             bool(languageDetection, "detect-java", true));
 
+    WebApiConfig webApiSettings = readWebApi(webApi);
+
     return new PluginConfig(
         serverName,
         language,
@@ -428,7 +435,108 @@ public final class ConfigLoader {
         smartSettings,
         bedrockFormsSettings,
         languageSettings,
-        postProcessSettings);
+        postProcessSettings,
+        webApiSettings);
+  }
+
+  /**
+   * Reads the browser console section. The listener binds to loopback unless an operator
+   * explicitly changes {@code bind}; an empty account list makes the server generate one random
+   * bootstrap password at startup and print it exactly once to the console.
+   */
+  private WebApiConfig readWebApi(ConfigSource section) {
+    boolean enabled = bool(section, "enabled", true);
+
+    String bind = string(section, "bind", "127.0.0.1").trim();
+
+    if (bind.isEmpty()) {
+      bind = "127.0.0.1";
+    }
+
+    if (!validBindAddress(bind)) {
+      warn("web-api.bind '" + bind + "' is not a valid IP address; using 127.0.0.1");
+      bind = "127.0.0.1";
+    }
+
+    int port = integer(section, "port", 8888, 1, 65_535);
+
+    List<WebAccount> accounts = new ArrayList<>();
+    ConfigSource accountsRoot = section.section("accounts");
+
+    for (String username : accountsRoot.keys("")) {
+      if (!accountsRoot.isSection(username)) {
+        warn("web-api.accounts." + username + " is not a section; skipped");
+        continue;
+      }
+
+      ConfigSource account = accountsRoot.section(username);
+      String hash = string(account, "password-sha256", "").trim().toLowerCase(Locale.ROOT);
+      Set<String> permissions = new LinkedHashSet<>(list(account, "permissions", List.of()));
+
+      if (!hash.matches("[0-9a-f]{64}")) {
+        warn(
+            "web-api.accounts."
+                + username
+                + ".password-sha256 must be a 64-character SHA-256 hex digest; account skipped");
+        continue;
+      }
+
+      if (permissions.isEmpty()) {
+        warn("web-api.accounts." + username + ".permissions is empty; account skipped");
+        continue;
+      }
+
+      permissions.removeIf(permission -> !WebApiConfig.VALID_PERMISSIONS.contains(permission));
+
+      if (permissions.isEmpty()) {
+        warn(
+            "web-api.accounts."
+                + username
+                + ".permissions contains no known keys; account skipped");
+        continue;
+      }
+
+      accounts.add(new WebAccount(username, hash, permissions));
+    }
+
+    return new WebApiConfig(
+        enabled,
+        bind,
+        port,
+        accounts,
+        integer(section, "token-ttl-minutes", 480, 1, 10_080),
+        integer(section, "rate-limit-per-minute", 120, 1, 100_000),
+        integer(section, "login-limit-per-minute", 10, 1, 10_000),
+        integer(section, "max-body-bytes", 65_536, 512, 4_194_304),
+        integer(section, "page-size", 20, 1, 200),
+        integer(section, "snapshot-limit", 1_000, 1, 20_000),
+        bool(section, "sse-enabled", true),
+        integer(section, "sse-heartbeat-seconds", 25, 5, 300));
+  }
+
+  private boolean validBindAddress(String value) {
+    if ("localhost".equalsIgnoreCase(value) || "::".equals(value) || "0:0:0:0:0:0:0:0".equals(value)) {
+      return true;
+    }
+
+    String[] parts = value.split("\\.", -1);
+
+    if (parts.length != 4) {
+      return false;
+    }
+
+    for (String part : parts) {
+      try {
+        int octet = Integer.parseInt(part);
+        if (octet < 0 || octet > 255) {
+          return false;
+        }
+      } catch (NumberFormatException exception) {
+        return false;
+      }
+    }
+
+    return true;
   }
 
   private PluginConfig.SmartPriority.GarbageAction parseSmartGarbageAction(String raw) {

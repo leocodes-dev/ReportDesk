@@ -200,6 +200,18 @@ public final class ReportService {
 
   public OpResult claim(Report report, Player staff) {
 
+    return claim(
+        report,
+        staff == null ? new java.util.UUID(0L, 0L) : staff.getUniqueId(),
+        staff == null ? "console" : staff.getName());
+  }
+
+  /**
+   * Claim on behalf of an actor that is not an online player (web console). Runs the identical
+   * workflow as the player overload; only the identity source differs.
+   */
+  public OpResult claim(Report report, UUID staffId, String staffName) {
+
     if (report == null) {
 
       return OpResult.fail(MessageKeys.GENERAL_REPORT_NOT_FOUND, Map.of("id", "?"));
@@ -222,7 +234,7 @@ public final class ReportService {
 
     long now = System.currentTimeMillis();
 
-    Report updated = report.withClaim(staff.getUniqueId(), staff.getName(), now);
+    Report updated = report.withClaim(staffId, staffName == null ? "console" : staffName, now);
 
     Report from = report;
 
@@ -230,11 +242,11 @@ public final class ReportService {
 
     fireStatusChanged(updated, from.status(), updated.status());
 
-    plugin.audit("CLAIM", staff, report.id(), "");
+    plugin.auditActor("CLAIM", staffName == null ? "console" : staffName, report.id(), "");
 
-    fireClaimed(updated, staff.getUniqueId(), staff.getName());
+    fireClaimed(updated, staffId, staffName == null ? "console" : staffName);
 
-    plugin.notification().onClaimed(updated, staff.getName());
+    plugin.notification().onClaimed(updated, staffName == null ? "console" : staffName);
 
     return OpResult.ok(
         MessageKeys.ADMIN_CLAIMED, Map.of("id", String.valueOf(updated.id())), updated);
@@ -246,6 +258,16 @@ public final class ReportService {
    * calls never duplicate notifications. The actor may be {@code null} for the console.
    */
   public OpResult assign(Report report, Player actor, Player target) {
+
+    return assign(
+        report,
+        actor == null ? new java.util.UUID(0L, 0L) : actor.getUniqueId(),
+        actor == null ? "console" : actor.getName(),
+        target);
+  }
+
+  /** Web console variant of {@link #assign(Report, Player, Player)}. */
+  public OpResult assign(Report report, UUID actorId, String actorName, Player target) {
 
     if (report == null) {
 
@@ -267,7 +289,7 @@ public final class ReportService {
 
         fireStatusChanged(outcome.report(), ReportStatus.OPEN, ReportStatus.CLAIMED);
 
-        plugin.audit("ASSIGN", actor, report.id(), "to " + target.getName());
+        plugin.auditActor("ASSIGN", actorName == null ? "console" : actorName, report.id(), "to " + target.getName());
 
         fireClaimed(outcome.report(), target.getUniqueId(), target.getName());
 
@@ -300,6 +322,18 @@ public final class ReportService {
    */
   public OpResult transfer(Report report, Player actor, Player target, boolean override) {
 
+    return transfer(
+        report,
+        actor == null ? new java.util.UUID(0L, 0L) : actor.getUniqueId(),
+        actor == null ? "console" : actor.getName(),
+        target,
+        override);
+  }
+
+  /** Web console variant of {@link #transfer(Report, Player, Player, boolean)}. */
+  public OpResult transfer(
+      Report report, UUID actorId, String actorName, Player target, boolean override) {
+
     if (report == null) {
 
       return OpResult.fail(MessageKeys.GENERAL_REPORT_NOT_FOUND, Map.of("id", "?"));
@@ -311,8 +345,6 @@ public final class ReportService {
           MessageKeys.ADMIN_ASSIGN_TARGET_OFFLINE, Map.of("id", String.valueOf(report.id())));
     }
 
-    UUID actorId = actor == null ? new java.util.UUID(0L, 0L) : actor.getUniqueId();
-
     var outcome =
         plugin
             .assignmentService()
@@ -323,9 +355,9 @@ public final class ReportService {
 
         update(outcome.report());
 
-        plugin.audit(
+        plugin.auditActor(
             "TRANSFER",
-            actor,
+            actorName == null ? "console" : actorName,
             report.id(),
             "from " + (report.claimedByName().isBlank() ? "-" : report.claimedByName())
                 + " to "
@@ -379,6 +411,15 @@ public final class ReportService {
 
   public OpResult release(Report report, Player staff) {
 
+    return release(
+        report,
+        staff == null ? new java.util.UUID(0L, 0L) : staff.getUniqueId(),
+        staff == null ? "console" : staff.getName());
+  }
+
+  /** Web console variant of {@link #release(Report, Player)}. */
+  public OpResult release(Report report, UUID staffId, String staffName) {
+
     if (report == null) {
 
       return OpResult.fail(MessageKeys.GENERAL_REPORT_NOT_FOUND, Map.of("id", "?"));
@@ -398,13 +439,24 @@ public final class ReportService {
 
     fireStatusChanged(updated, from.status(), updated.status());
 
-    plugin.audit("RELEASE", staff, report.id(), "");
+    plugin.auditActor("RELEASE", staffName == null ? "console" : staffName, report.id(), "");
 
     return OpResult.ok(
         MessageKeys.ADMIN_RELEASED, Map.of("id", String.valueOf(updated.id())), updated);
   }
 
   public OpResult close(Report report, Verdict verdict, Player staff, String note) {
+
+    return close(
+        report,
+        verdict,
+        staff == null ? new java.util.UUID(0L, 0L) : staff.getUniqueId(),
+        staff == null ? "console" : staff.getName(),
+        note);
+  }
+
+  /** Web console variant of {@link #close(Report, Verdict, Player, String)}. */
+  public OpResult close(Report report, Verdict verdict, UUID staffId, String staffName, String note) {
 
     if (report == null) {
 
@@ -438,22 +490,24 @@ public final class ReportService {
 
     Report from = report;
 
+    String closeActor = staffName == null || staffName.isBlank() ? "console" : staffName;
+
     Report updated =
         report.withClosed(
-            verdict, staff.getUniqueId(), staff.getName(), safeNote, System.currentTimeMillis());
+            verdict, staffId, closeActor, safeNote, System.currentTimeMillis());
 
     update(updated);
 
     fireStatusChanged(updated, from.status(), updated.status());
 
-    plugin.audit(
-        "CLOSE", staff, report.id(), verdict.name() + (safeNote.isBlank() ? "" : " | " + safeNote));
+    plugin.auditActor(
+        "CLOSE", closeActor, report.id(), verdict.name() + (safeNote.isBlank() ? "" : " | " + safeNote));
 
-    fireClosed(updated, verdict, staff.getUniqueId(), staff.getName());
+    fireClosed(updated, verdict, staffId, closeActor);
 
-    plugin.notification().onClosed(updated, staff.getName());
+    plugin.notification().onClosed(updated, closeActor);
 
-    plugin.punishment().apply(updated, verdict, staff.getName());
+    plugin.punishment().apply(updated, verdict, closeActor);
 
     return OpResult.ok(
         MessageKeys.ADMIN_CLOSED,
@@ -479,14 +533,22 @@ public final class ReportService {
    */
   public OpResult bulkClose(List<Long> ids, Verdict verdict, Player actor, String note) {
 
+    return bulkClose(
+        ids,
+        verdict,
+        actor == null ? new java.util.UUID(0L, 0L) : actor.getUniqueId(),
+        actor == null ? "console" : actor.getName(),
+        note);
+  }
+
+  /** Web console variant of {@link #bulkClose(List, Verdict, Player, String)}. */
+  public OpResult bulkClose(
+      List<Long> ids, Verdict verdict, UUID staffId, String staffName, String note) {
+
     if (ids == null || ids.isEmpty() || verdict == null) {
 
       return OpResult.fail(MessageKeys.ADMIN_BULK_EMPTY, Map.of());
     }
-
-    String staffName = actor == null ? "console" : actor.getName();
-
-    UUID staffId = actor == null ? new java.util.UUID(0L, 0L) : actor.getUniqueId();
 
     long now = System.currentTimeMillis();
 
@@ -518,9 +580,9 @@ public final class ReportService {
 
     // One consolidated audit entry for the whole batch, not one line per report.
 
-    plugin.audit(
+    plugin.auditActor(
         "BULK_CLOSE",
-        actor,
+        staffName == null ? "console" : staffName,
         0L,
         verdict.name()
             + " | closed="
@@ -550,6 +612,12 @@ public final class ReportService {
 
   public OpResult reopen(Report report, Player staff) {
 
+    return reopen(report, staff == null ? "console" : staff.getName());
+  }
+
+  /** Web console variant of {@link #reopen(Report, Player)}. */
+  public OpResult reopen(Report report, String staffName) {
+
     if (report == null) {
 
       return OpResult.fail(MessageKeys.GENERAL_REPORT_NOT_FOUND, Map.of("id", "?"));
@@ -568,15 +636,23 @@ public final class ReportService {
 
     fireStatusChanged(updated, from.status(), updated.status());
 
-    plugin.audit("REOPEN", staff, report.id(), "");
+    String actor = staffName == null || staffName.isBlank() ? "console" : staffName;
 
-    plugin.notification().onReopened(updated, staff.getName());
+    plugin.auditActor("REOPEN", actor, report.id(), "");
+
+    plugin.notification().onReopened(updated, actor);
 
     return OpResult.ok(
         MessageKeys.ADMIN_REOPENED, Map.of("id", String.valueOf(updated.id())), updated);
   }
 
   public OpResult delete(Report report, Player staff) {
+
+    return delete(report, staff == null ? "console" : staff.getName());
+  }
+
+  /** Web console variant of {@link #delete(Report, Player)}. */
+  public OpResult delete(Report report, String staffName) {
 
     if (report == null) {
 
@@ -589,13 +665,19 @@ public final class ReportService {
 
     plugin.storage().deleteEvidence(report.id());
 
-    plugin.audit("DELETE", staff, report.id(), report.targetName());
+    plugin.auditActor("DELETE", staffName == null ? "console" : staffName, report.id(), report.targetName());
 
     return OpResult.ok(
         MessageKeys.ADMIN_DELETED, Map.of("id", String.valueOf(report.id())), report);
   }
 
   public OpResult addNote(Report report, Player staff, String text) {
+
+    return addNote(report, staff == null ? "console" : staff.getName(), text);
+  }
+
+  /** Web console variant of {@link #addNote(Report, Player, String)}. */
+  public OpResult addNote(Report report, String staffName, String text) {
 
     if (report == null) {
 
@@ -622,15 +704,17 @@ public final class ReportService {
       return OpResult.fail(MessageKeys.ADMIN_NOTES_FULL, Map.of("limit", String.valueOf(max)));
     }
 
+    String actor = staffName == null || staffName.isBlank() ? "console" : staffName;
+
     ReportNote note =
         new ReportNote(
-            staff.getUniqueId(), staff.getName(), System.currentTimeMillis(), text.trim());
+            new java.util.UUID(0L, 0L), actor, System.currentTimeMillis(), text.trim());
 
     Report updated = report.withNote(note, System.currentTimeMillis());
 
     update(updated);
 
-    plugin.audit("NOTE", staff, report.id(), text.trim());
+    plugin.auditActor("NOTE", actor, report.id(), text.trim());
 
     return OpResult.ok(
         MessageKeys.ADMIN_NOTE_ADDED, Map.of("id", String.valueOf(updated.id())), updated);
@@ -655,6 +739,17 @@ public final class ReportService {
    */
   public OpResult addReply(Report report, Player author, String text, boolean staff) {
 
+    return addReply(
+        report,
+        author == null ? new java.util.UUID(0L, 0L) : author.getUniqueId(),
+        author == null ? "console" : author.getName(),
+        text,
+        staff);
+  }
+
+  /** Web console variant of {@link #addReply(Report, Player, String, boolean)}. */
+  public OpResult addReply(Report report, UUID authorId, String authorName, String text, boolean staff) {
+
     if (report == null) {
 
       return OpResult.fail(MessageKeys.GENERAL_REPORT_NOT_FOUND, Map.of("id", "?"));
@@ -675,7 +770,7 @@ public final class ReportService {
         return OpResult.fail(MessageKeys.REPORT_REPLY_NOT_ALLOWED, Map.of());
       }
 
-      if (!report.reporterId().equals(author.getUniqueId())) {
+      if (!report.reporterId().equals(authorId)) {
 
         return OpResult.fail(
             MessageKeys.GENERAL_REPORT_NOT_FOUND, Map.of("id", String.valueOf(report.id())));
@@ -706,8 +801,10 @@ public final class ReportService {
 
     long now = System.currentTimeMillis();
 
+    String replyActor = authorName == null || authorName.isBlank() ? "console" : authorName;
+
     ReportReply reply =
-        new ReportReply(author.getUniqueId(), author.getName(), staff, text.trim(), now);
+        new ReportReply(authorId, replyActor, staff, text.trim(), now);
 
     Report updated = report.withReply(reply, now);
 
@@ -718,7 +815,7 @@ public final class ReportService {
 
     update(updated);
 
-    plugin.audit(staff ? "REPLY" : "PLAYER_REPLY", author, report.id(), text.trim());
+    plugin.auditActor(staff ? "REPLY" : "PLAYER_REPLY", replyActor, report.id(), text.trim());
 
     if (settings.notifyOnReply()) {
 

@@ -48,7 +48,8 @@ public record PluginConfig(
     SmartPriority smartPriority,
     BedrockForms bedrockForms,
     Language languageSettings,
-    PostProcess postProcess) {
+    PostProcess postProcess,
+    com.reportdesk.web.WebApiConfig webApi) {
 
   public PluginConfig {
 
@@ -67,6 +68,14 @@ public record PluginConfig(
     languageSettings = languageSettings == null ? defaultLanguage() : languageSettings;
 
     postProcess = postProcess == null ? defaultPostProcess() : postProcess;
+
+    webApi = webApi == null ? com.reportdesk.web.WebApiConfig.disabled() : webApi;
+  }
+
+  /** Convenience accessor for the optional browser console settings. */
+  public com.reportdesk.web.WebApiConfig webApi() {
+
+    return webApi;
   }
 
   private static BedrockForms defaultBedrockForms() {

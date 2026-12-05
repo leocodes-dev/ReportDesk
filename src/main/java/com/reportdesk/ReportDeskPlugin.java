@@ -53,8 +53,11 @@ import com.reportdesk.service.ReportService;
 import com.reportdesk.service.ReportViewService;
 import com.reportdesk.service.WatchlistService;
 import com.reportdesk.service.WebhookService;
+import com.reportdesk.web.WebApiServer;
 import com.reportdesk.storage.AuditStorage;
 import com.reportdesk.storage.FileStorage;
+import java.io.File;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -71,6 +74,7 @@ import org.bukkit.command.PluginCommand;
 import org.bukkit.entity.Player;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.permissions.Permission;
 import org.bukkit.permissions.PermissionDefault;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -140,6 +144,8 @@ public final class ReportDeskPlugin extends JavaPlugin {
   private BedrockFormBridge bedrockBridge;
 
   private com.reportdesk.service.BedrockFormService bedrockForm;
+
+  private volatile WebApiServer webApiServer;
 
   private com.reportdesk.i18n.PlayerLanguageResolver playerLanguageResolver;
 
@@ -263,6 +269,8 @@ public final class ReportDeskPlugin extends JavaPlugin {
 
     configEditor.load();
 
+    startWebApi();
+
     getLogger()
         .info(
             "ReportDesk enabled with "
@@ -276,6 +284,13 @@ public final class ReportDeskPlugin extends JavaPlugin {
 
   @Override
   public void onDisable() {
+
+    if (webApiServer != null) {
+
+      webApiServer.stop();
+
+      webApiServer = null;
+    }
 
     cancelTasks();
 
@@ -329,6 +344,8 @@ public final class ReportDeskPlugin extends JavaPlugin {
 
     saveDefaultConfig();
 
+    ensureWebApiDefaults();
+
     saveResourceIfMissing("lang/zh_CN.yml");
 
     saveResourceIfMissing("lang/en_US.yml");
@@ -372,6 +389,93 @@ public final class ReportDeskPlugin extends JavaPlugin {
       getLogger()
           .warning("Bundled resource " + resourcePath + " is missing: " + exception.getMessage());
     }
+  }
+
+  /**
+   * Existing installations keep their old config.yml, which has no {@code web-api} section. Add
+   * only the missing keys so the browser console works after an upgrade without wiping operator
+   * edits. This is the same startup file IO the plugin already does for saveDefaultConfig().
+   */
+  private void ensureWebApiDefaults() {
+    File file = new File(getDataFolder(), "config.yml");
+    if (!file.isFile()) {
+      return;
+    }
+
+    YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+    boolean changed = false;
+
+    String[][] defaults = {
+      {"enabled", "true"},
+      {"bind", "127.0.0.1"},
+      {"port", "8888"},
+      {"sse-enabled", "true"},
+      {"sse-heartbeat-seconds", "25"},
+      {"token-ttl-minutes", "480"},
+      {"rate-limit-per-minute", "120"},
+      {"login-limit-per-minute", "10"},
+      {"max-body-bytes", "65536"},
+      {"page-size", "20"},
+      {"snapshot-limit", "1000"},
+      {"accounts", ""}
+    };
+
+    for (String[] entry : defaults) {
+      String path = "web-api." + entry[0];
+      if (!yaml.isSet(path)) {
+        yaml.set(path, entry[1].isEmpty() ? new LinkedHashMap<String, Object>() : entry[1]);
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      try {
+        yaml.save(file);
+      } catch (IOException exception) {
+        warning("Could not add web-api defaults to config.yml: " + exception.getMessage());
+      }
+    }
+  }
+
+  /** Creates and starts the browser console once all services are ready. */
+  private void startWebApi() {
+    if (webApiServer != null) {
+      webApiServer.stop();
+      webApiServer = null;
+    }
+
+    if (config == null || !config.webApi().enabled()) {
+      return;
+    }
+
+    WebApiServer server = new WebApiServer(this, config.webApi());
+    String generated = server.start();
+    webApiServer = server;
+
+    if (generated != null && !generated.isBlank()) {
+      getLogger().warning("==========================================================");
+      getLogger().warning("[web-api] No accounts configured; generated temporary admin:");
+      getLogger().warning("[web-api]   username: admin");
+      getLogger().warning("[web-api]   password: " + generated);
+      getLogger().warning("[web-api] Add a SHA-256 hash under web-api.accounts to make it permanent.");
+      getLogger().warning("==========================================================");
+    }
+  }
+
+  /** Restarts the console after a reload; deferred so the in-flight HTTP response can finish. */
+  private void refreshWebApi() {
+    Bukkit.getScheduler()
+        .runTaskLater(
+            this,
+            () -> {
+              startWebApi();
+              getLogger().info("[web-api] configuration reloaded");
+            },
+            20L);
+  }
+
+  public WebApiServer webApi() {
+    return webApiServer;
   }
 
   /**
@@ -526,6 +630,8 @@ public final class ReportDeskPlugin extends JavaPlugin {
 
       configEditor.load();
     }
+
+    refreshWebApi();
   }
 
   /**
@@ -1126,6 +1232,38 @@ public final class ReportDeskPlugin extends JavaPlugin {
   public void audit(String action, Player staff, Report report, String detail) {
 
     audit(action, staff, report == null ? 0L : report.id(), detail);
+  }
+
+  /**
+   * Appends an audit entry on behalf of a non-player actor (console, web console, automation).
+   * Uses the same async storage path as the player overload; no file IO on the caller.
+   */
+  public void auditActor(String action, String actorName, long reportId, String detail) {
+
+    if (config == null || !config.audit().enabled() || auditStorage == null) {
+
+      return;
+    }
+
+    String name = actorName == null || actorName.isBlank() ? "console" : actorName.trim();
+
+    AuditEntry entry =
+        new AuditEntry(
+            System.currentTimeMillis(),
+            new java.util.UUID(0L, 0L),
+            name,
+            action,
+            reportId,
+            detail == null ? "" : detail);
+
+    auditStorage
+        .append(entry)
+        .whenComplete(
+            (ignored, throwable) -> {
+              if (throwable != null) {
+                warning("Failed to write audit entry: " + rootMessage(throwable));
+              }
+            });
   }
 
   public void warning(String message) {

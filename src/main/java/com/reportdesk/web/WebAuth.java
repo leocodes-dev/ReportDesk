@@ -1,0 +1,294 @@
+/*
+ * ReportDesk - Enterprise-grade player reporting and evidence system.
+ * Copyright (C) 2026 William
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package com.reportdesk.web;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.LongSupplier;
+
+/**
+ * In-memory session and rate-limit state for the browser console.
+ *
+ * <p>Passwords are never stored in clear text: the config holds a SHA-256 hex digest and login
+ * compares digests in constant time. Sessions are opaque random tokens with an expiry derived from
+ * {@link WebApiConfig#tokenTtlMinutes()}. Both rate windows are per-key and evicted lazily, so no
+ * background task and no high-frequency event listener is involved.
+ */
+public final class WebAuth {
+
+  /** Result of a login attempt. */
+  public enum LoginResult {
+    OK,
+    INVALID_CREDENTIALS,
+    RATE_LIMITED,
+    NO_ACCOUNTS
+  }
+
+  /** Outcome of a login attempt, carrying the issued token on success. */
+  public record LoginResponse(LoginResult result, String token) {
+
+    public static LoginResponse of(LoginResult result) {
+      return new LoginResponse(result, "");
+    }
+  }
+
+  public record Session(String username, Set<String> permissions, long expiresAt) {
+
+    public boolean alive(long now) {
+      return now < expiresAt;
+    }
+
+    public boolean has(String permission) {
+      return permission != null && permissions.contains(permission);
+    }
+  }
+
+  private record Window(long resetAt, int count) {}
+
+  private final WebApiConfig config;
+
+  private final LongSupplier now;
+
+  private final SecureRandom random = new SecureRandom();
+
+  private final Map<String, WebApiConfig.WebAccount> accounts = new LinkedHashMap<>();
+
+  private final ConcurrentHashMap<String, Session> sessions = new ConcurrentHashMap<>();
+
+  private final ConcurrentHashMap<String, Window> requestWindows = new ConcurrentHashMap<>();
+
+  private final ConcurrentHashMap<String, Window> loginWindows = new ConcurrentHashMap<>();
+
+  /** Generated when no config account exists; kept only as a digest. */
+  private String bootstrapPasswordHash = "";
+
+  public WebAuth(WebApiConfig config) {
+    this(config, System::currentTimeMillis);
+  }
+
+  public WebAuth(WebApiConfig config, LongSupplier now) {
+    this.config = config;
+    this.now = now;
+    for (WebApiConfig.WebAccount account : config.users()) {
+      if (account.valid()) {
+        accounts.put(account.username(), account);
+      }
+    }
+  }
+
+  /**
+   * Ensures at least one usable account exists. When the admin has not configured any, a random
+   * password is generated, its digest is installed, and the clear text is returned once so the
+   * plugin can log it. No file IO happens here.
+   *
+   * @return the generated clear-text password, or {@code null} when config already has accounts
+   */
+  public String ensureBootstrapAccount() {
+    if (!accounts.isEmpty()) {
+      return null;
+    }
+    byte[] bytes = new byte[18];
+    random.nextBytes(bytes);
+    String password = base36(bytes);
+    bootstrapPasswordHash = digest(password);
+    accounts.put(
+        "admin",
+        new WebApiConfig.WebAccount(
+            "admin", bootstrapPasswordHash, WebApiConfig.BOOTSTRAP_PERMISSIONS));
+    return password;
+  }
+
+  public List<String> usernames() {
+    return List.copyOf(accounts.keySet());
+  }
+
+  public LoginResponse login(String username, String password, String remoteKey) {
+    long current = now.getAsLong();
+
+    if (loginRateLimited(remoteKey, current)) {
+      return LoginResponse.of(LoginResult.RATE_LIMITED);
+    }
+
+    if (accounts.isEmpty()) {
+      return LoginResponse.of(LoginResult.NO_ACCOUNTS);
+    }
+
+    String normalized = username == null ? "" : username.trim().toLowerCase(Locale.ROOT);
+
+    WebApiConfig.WebAccount account = accounts.get(normalized);
+
+    String presented = digest(password == null ? "" : password);
+
+    String expected = account == null ? bootstrapPasswordHash : account.passwordHash();
+
+    if (account == null || !constantTimeEquals(expected, presented)) {
+      markLoginFailure(remoteKey, current);
+      return LoginResponse.of(LoginResult.INVALID_CREDENTIALS);
+    }
+
+    loginWindows.remove(remoteKey);
+
+    String token = newToken();
+
+    long ttl = config.tokenTtlMinutes() * 60_000L;
+
+    sessions.put(token, new Session(normalized, account.permissions(), current + ttl));
+
+    return new LoginResponse(LoginResult.OK, token);
+  }
+
+  /** Returns the session for a token, or {@code null} when it is unknown or expired. */
+  public Session authenticate(String token) {
+    if (token == null || token.isBlank()) {
+      return null;
+    }
+    long current = now.getAsLong();
+    Session session = sessions.get(token.trim());
+    if (session == null) {
+      return null;
+    }
+    if (!session.alive(current)) {
+      sessions.remove(token.trim());
+      return null;
+    }
+    return session;
+  }
+
+  /** Applies the per-session request limit. Returns true when the request is allowed. */
+  public boolean allowRequest(String token, Session session) {
+    long current = now.getAsLong();
+    String key = token == null ? "anonymous" : token;
+    synchronized (requestWindows) {
+      Window window = requestWindows.get(key);
+      if (window == null || current >= window.resetAt()) {
+        window = new Window(current + 60_000L, 1);
+      } else if (window.count() >= config.rateLimitPerMinute()) {
+        requestWindows.put(key, window);
+        return false;
+      } else {
+        window = new Window(window.resetAt(), window.count() + 1);
+      }
+      requestWindows.put(key, window);
+    }
+    return session != null;
+  }
+
+  public void logout(String token) {
+    if (token != null) {
+      sessions.remove(token.trim());
+      requestWindows.remove(token.trim());
+    }
+  }
+
+  public void invalidateAll() {
+    sessions.clear();
+    requestWindows.clear();
+    loginWindows.clear();
+  }
+
+  private boolean loginRateLimited(String key, long current) {
+    Window window = loginWindows.get(key);
+    return window != null && current < window.resetAt() && window.count() >= config.loginLimitPerMinute();
+  }
+
+  private void markLoginFailure(String key, long current) {
+    synchronized (loginWindows) {
+      Window window = loginWindows.get(key);
+      if (window == null || current >= window.resetAt()) {
+        window = new Window(current + 60_000L, 1);
+      } else {
+        window = new Window(window.resetAt(), window.count() + 1);
+      }
+      loginWindows.put(key, window);
+    }
+  }
+
+  private String newToken() {
+    byte[] bytes = new byte[32];
+    random.nextBytes(bytes);
+    StringBuilder builder = new StringBuilder(64);
+    for (byte value : bytes) {
+      builder.append(String.format(Locale.ROOT, "%02x", value & 0xFF));
+    }
+    return builder.toString();
+  }
+
+  private static String base36(byte[] bytes) {
+    StringBuilder builder = new StringBuilder(bytes.length * 2);
+    for (byte value : bytes) {
+      builder.append(Character.forDigit((value >> 4) & 0xF, 36));
+      builder.append(Character.forDigit(value & 0xF, 36));
+    }
+    return builder.toString();
+  }
+
+  static String digest(String input) {
+    try {
+      MessageDigest digest = MessageDigest.getInstance("SHA-256");
+      byte[] bytes = digest.digest(input.getBytes(StandardCharsets.UTF_8));
+      StringBuilder builder = new StringBuilder(64);
+      for (byte value : bytes) {
+        builder.append(String.format(Locale.ROOT, "%02x", value & 0xFF));
+      }
+      return builder.toString();
+    } catch (NoSuchAlgorithmException exception) {
+      throw new IllegalStateException("SHA-256 unavailable", exception);
+    }
+  }
+
+  private static boolean constantTimeEquals(String left, String right) {
+    if (left == null || right == null || left.length() != right.length()) {
+      return false;
+    }
+    int diff = 0;
+    for (int index = 0; index < left.length(); index++) {
+      diff |= left.charAt(index) ^ right.charAt(index);
+    }
+    return diff == 0;
+  }
+
+  /** Removes expired state. Called at most once a minute by the API server. */
+  void prune() {
+    long current = now.getAsLong();
+    for (Map.Entry<String, Session> entry : new ArrayList<>(sessions.entrySet())) {
+      if (!entry.getValue().alive(current)) {
+        sessions.remove(entry.getKey());
+      }
+    }
+    for (Map.Entry<String, Window> entry : new ArrayList<>(requestWindows.entrySet())) {
+      if (current >= entry.getValue().resetAt()) {
+        requestWindows.remove(entry.getKey());
+      }
+    }
+    for (Map.Entry<String, Window> entry : new ArrayList<>(loginWindows.entrySet())) {
+      if (current >= entry.getValue().resetAt()) {
+        loginWindows.remove(entry.getKey());
+      }
+    }
+  }
+}

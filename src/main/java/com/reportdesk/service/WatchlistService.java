@@ -121,12 +121,21 @@ public final class WatchlistService {
 
   public ToggleResult toggle(Player staff, String targetName) {
 
+    return toggle(staff == null ? null : staff.getUniqueId(), targetName);
+  }
+
+  /**
+   * Toggles a watch for a non-player identity (console / browser account). Bukkit state is never
+   * touched, so this is safe to call from the web API's worker threads.
+   */
+  public ToggleResult toggle(UUID staffId, String targetName) {
+
     if (!enabled()) {
 
       return ToggleResult.DISABLED;
     }
 
-    if (staff == null || targetName == null || targetName.isBlank()) {
+    if (staffId == null || targetName == null || targetName.isBlank()) {
 
       return ToggleResult.INVALID;
     }
@@ -136,7 +145,7 @@ public final class WatchlistService {
     String key = target.toLowerCase(Locale.ROOT);
 
     CopyOnWriteArrayList<WatchEntry> list =
-        watches.computeIfAbsent(staff.getUniqueId(), ignored -> new CopyOnWriteArrayList<>());
+        watches.computeIfAbsent(staffId, ignored -> new CopyOnWriteArrayList<>());
 
     for (WatchEntry entry : list) {
 
@@ -146,7 +155,7 @@ public final class WatchlistService {
 
         if (list.isEmpty()) {
 
-          watches.remove(staff.getUniqueId(), list);
+          watches.remove(staffId, list);
         }
 
         save();
@@ -160,7 +169,7 @@ public final class WatchlistService {
       return ToggleResult.LIMIT_REACHED;
     }
 
-    list.add(new WatchEntry(staff.getUniqueId(), target, System.currentTimeMillis()));
+    list.add(new WatchEntry(staffId, target, System.currentTimeMillis()));
 
     save();
 
@@ -170,19 +179,25 @@ public final class WatchlistService {
   /** Removes an existing watch without accidentally adding one. */
   public ToggleResult remove(Player staff, String targetName) {
 
+    return remove(staff == null ? null : staff.getUniqueId(), targetName);
+  }
+
+  /** Non-player counterpart of {@link #remove(Player, String)}. */
+  public ToggleResult remove(UUID staffId, String targetName) {
+
     if (!enabled()) {
 
       return ToggleResult.DISABLED;
     }
 
-    if (staff == null || targetName == null || targetName.isBlank()) {
+    if (staffId == null || targetName == null || targetName.isBlank()) {
 
       return ToggleResult.INVALID;
     }
 
     String key = targetName.trim().toLowerCase(Locale.ROOT);
 
-    CopyOnWriteArrayList<WatchEntry> list = watches.get(staff.getUniqueId());
+    CopyOnWriteArrayList<WatchEntry> list = watches.get(staffId);
 
     if (list == null) {
 
@@ -197,7 +212,7 @@ public final class WatchlistService {
 
         if (list.isEmpty()) {
 
-          watches.remove(staff.getUniqueId(), list);
+          watches.remove(staffId, list);
         }
 
         save();

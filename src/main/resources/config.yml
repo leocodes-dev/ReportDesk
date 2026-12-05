@@ -467,3 +467,41 @@ security:
   ip-hash-enabled: false
   # IP 哈希的盐值（与封禁列表工具共用盐值可互相换算）。修改后新举报的哈希随之变化。
   ip-hash-salt: ''
+
+# ------------------------------------------------------------
+# 浏览器管理后台（插件内置 HTTP API + 自带网页）
+# 默认绑定 127.0.0.1:8888，插件启动后浏览器访问 http://localhost:8888 即可。
+# 首次启动若 accounts 为空，会在控制台打印一次随机生成的临时管理员密码。
+# 需要局域网/公网访问时把 bind 改成 0.0.0.0 并放行 8888 端口，务必先配置账号密码。
+# 账号密码只保存 SHA-256 摘要，不保存明文。可用命令生成：
+#   powershell -Command "[System.BitConverter]::ToString([System.Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes('你的密码'))).Replace('-','').ToLower()"
+# ------------------------------------------------------------
+web-api:
+  enabled: true
+  # 127.0.0.1=仅本机；0.0.0.0=监听所有网卡（局域网/公网，需自行配置防火墙与反向代理）。
+  bind: 127.0.0.1
+  port: 8888
+  # SSE 实时推送开关：举报新增、状态变化时浏览器自动刷新。
+  sse-enabled: true
+  # SSE 心跳间隔（秒），用于穿透反向代理的空闲连接超时。
+  sse-heartbeat-seconds: 25
+  # 登录 token 有效期（分钟）。
+  token-ttl-minutes: 480
+  # 单个会话每分钟允许的请求数。
+  rate-limit-per-minute: 120
+  # 单个来源 IP 每分钟允许的登录失败次数。
+  login-limit-per-minute: 10
+  # 单个请求体最大字节数。
+  max-body-bytes: 65536
+  # 接口默认分页大小。
+  page-size: 20
+  # 仪表盘/统计一次性拉取的最大举报数（防止大服一次性传输过多数据）。
+  snapshot-limit: 1000
+  # 浏览器账号。留空时自动生成临时管理员并打印到控制台。
+  # 权限可选：admin, close, assign, delete, config, watch, evidence, maintenance
+  accounts: {}
+  # 示例（密码为 "admin123" 的 SHA-256 摘要，仅限测试，请勿在生产使用）：
+  # accounts:
+  #   admin:
+  #     password-sha256: '240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9'
+  #     permissions: [admin, close, assign, delete, config, watch, evidence, maintenance]
