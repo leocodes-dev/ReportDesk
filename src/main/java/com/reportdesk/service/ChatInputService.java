@@ -20,7 +20,6 @@ package com.reportdesk.service;
 
 import com.reportdesk.ReportDeskPlugin;
 import com.reportdesk.i18n.MessageKeys;
-import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -149,24 +148,39 @@ public final class ChatInputService {
 
     long now = System.currentTimeMillis();
 
-    Iterator<Map.Entry<UUID, Pending>> iterator = pending.entrySet().iterator();
+    // Collect the expired entries and remove them up front so a player can no longer
+    // consume an already-expired prompt; the actual timeout message is then routed to
+    // the player's owning region. expire() runs on the global thread from the repeating
+    // scheduler task, so touching another region's player entity directly (read or send)
+    // would be a region violation on Folia.
+    java.util.List<UUID> expired = new java.util.ArrayList<>();
 
-    while (iterator.hasNext()) {
+    for (Map.Entry<UUID, Pending> entry : pending.entrySet()) {
 
-      Map.Entry<UUID, Pending> entry = iterator.next();
+      if (entry.getValue().expiresAt() <= now
+          && pending.remove(entry.getKey(), entry.getValue())) {
 
-      if (entry.getValue().expiresAt() <= now) {
-
-        iterator.remove();
-
-        Player player = plugin.getServer().getPlayer(entry.getKey());
-
-        if (player != null && player.isOnline()) {
-
-          player.sendMessage(
-              plugin.messagesFor(player).prefixed(MessageKeys.GENERAL_INPUT_TIMEOUT, java.util.Map.of()));
-        }
+        expired.add(entry.getKey());
       }
+    }
+
+    for (UUID uuid : expired) {
+
+      plugin
+          .taskScheduler()
+          .forPlayer(
+              uuid,
+              () -> {
+                Player player = org.bukkit.Bukkit.getPlayer(uuid);
+
+                if (player != null && player.isOnline()) {
+
+                  player.sendMessage(
+                      plugin
+                          .messagesFor(player)
+                          .prefixed(MessageKeys.GENERAL_INPUT_TIMEOUT, java.util.Map.of()));
+                }
+              });
     }
   }
 

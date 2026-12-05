@@ -102,6 +102,18 @@ ReportDesk 1.0.0 (unreleased) fixes two follow-on issues introduced when the pre
 **测试**
 - 新增 `MessagesTest#stripColorsRemovesBothModernAndLegacyHexMarkers`；全量测试通过。
 
+### 修复聊天输入超时任务在 Folia 上的 region 违规（线程安全，2026-12-05）
+
+ReportDesk 1.0.0（未发布）修复了聊天输入超时清理任务的 Folia region 违规。`ChatInputService.expire()` 由全局调度器每 20 tick 触发，此前对每个到期玩家直接 `Bukkit.getPlayer(...)` 读实体并发消息；在 Folia 上这些玩家可能属于其它 region 线程，等价于跨 region 触达玩家实体，违反 region-thread 模型。现在改为：先把到期项从内存 map 里移除（`ConcurrentHashMap.remove(key, value)` 保证并发下只删一次，且玩家无法再消费已过期提示），再通过 `TaskScheduler.forPlayer(uuid, …)` 把超时消息路由到该玩家自己的 region 线程投递，消息内容仍按玩家各自的界面语言渲染。非 Folia 核心行为不变。
+
+ReportDesk 1.0.0 (unreleased) fixes a Folia region violation in the chat-input timeout sweep. `ChatInputService.expire()` is triggered by the global scheduler every 20 ticks and previously called `Bukkit.getPlayer(...)` and sent a message for each expiring player; on Folia those players may belong to a different region thread, so this crossed regions. It now first removes the expired entry from the in-memory map (`ConcurrentHashMap.remove(key, value)`, so it is only removed once under concurrency and a player can no longer consume an already-expired prompt), then routes the timeout message onto the player's own region thread via `TaskScheduler.forPlayer(uuid, …)`, still rendering the text in that player's interface language. Non-Folia cores are unchanged.
+
+**修复**
+- `ChatInputService.expire()`：超时消息改经 `taskScheduler().forPlayer` 路由到玩家自身 region，消除 Folia 上跨 region 读/发消息的违规；到期项以 CAS 语义先移除，玩家无法再消费过期提示。
+
+**测试**
+- `./gradlew test build` 全绿。
+
 ### 修复 Paper 1.21.11 点击 GUI 报错（兼容性，2026-12-05）
 
 ReportDesk 1.3.0（未发布）修复了一个在 Paper 1.21.11 上点击任意 GUI 都会抛 `IncompatibleClassChangeError: Found interface org.bukkit.inventory.InventoryView, but class was expected` 的严重兼容性问题。Paper 在 1.21 系列把 `InventoryView` 从抽象类改成了接口，而插件基于 1.20.1 API 编译，`event.getView().getTopInventory()` 会生成针对 class 的 `invokevirtual` 指令，运行时遇到 interface 即失败，导致所有 GUI 按钮失效。现在全部改用 `InventoryEvent#getInventory()`（声明在稳定的 `InventoryEvent` 类上，语义同样返回顶层 inventory），覆盖点击监听、拖拽监听与 `GuiService#handleClick` 的 4 处调用。
