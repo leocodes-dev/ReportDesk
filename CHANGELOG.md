@@ -11,6 +11,43 @@
 
 ### 1.3.0 更新一览（2026-11-21，持续更新中）
 
+### 结案后一键「处罚 / 奖励」操作面板（P2#21，增强层，2026-12-05）
+
+ReportDesk 1.3.0（未发布）新增「结案后一键操作面板」：当管理员把某条举报判为**成立（RESOLVED）**、且增强层 `post-process.enabled` 开启并配置了至少一条模板时，关单完成后会立即弹出一个确认面板——上半区是**对「被举报玩家」的预设处罚模板**，下半区是**对「举报人」的预设奖励模板**，管理员可分别「一键全部执行」，也可以直接**跳过**（不执行任何命令）。面板沿用既有的三层卡片边框与统一导航栏；每条执行都会写异步审计日志（`POST_PROCESS_PUNISH` / `POST_PROCESS_REWARD`）。该层默认关闭、入口仅一次开关判断即短路，关闭时关单行为与旧版完全一致。
+
+ReportDesk 1.3.0 (unreleased) adds a post-closure one-click action panel: when an admin resolves a report as **RESOLVED** and the enhancement layer `post-process.enabled` is on with at least one template configured, a confirmation panel pops up right after the report is closed — the top half shows **preset punishment templates for the reported player**, the bottom half shows **preset reward templates for the reporter**; the admin can "run all" each independently or simply **skip** (executing nothing). The panel reuses the existing three-tier card frame and shared navigation bar; every execution writes an asynchronous audit entry (`POST_PROCESS_PUNISH` / `POST_PROCESS_REWARD`). The layer is off by default, short-circuits on a single switch check, and closing a report behaves exactly as before when disabled.
+
+**新增**
+- `post-process` 配置段：`enabled`（默认 `false`，可热切换的总开关）、`punishment-commands`（对被举报玩家 `%player%` 的处罚模板列表）、`reward-commands`（对举报玩家 `%reporter%` 的奖励模板列表）、`max-per-command`（单条模板长度上限，默认 200，非法值回退）。命令占位符与 `PunishmentService` 一致并额外支持 `%reporter%`：`%player% %reporter% %reason% %id% %staff% %verdict% %category%`。
+- `PostProcessService`（`com.reportdesk.service`）：`enabled()` / `hasAny()` / `punishmentCommands()` / `rewardCommands()` / `commands(Role)` / `execute(Role, Report, Verdict, Player)`。执行在主线程分发（离主线程则调度回主线程，与 `PunishmentService` 同口径），每条命令替换占位符后 `dispatchCommand` 并发一条异步审计；命令列表为空或举报为 null 时直接返回 0，不产生副作用。
+- `PostProcessService.Role` 枚举：`PUNISH`（对 `%player%` 执行处罚模板）/ `REWARD`（对 `%reporter%` 执行奖励模板）。
+- GUI：`ReportDeskHolder.Type.POST_PROCESS` 新类型 + `GuiService#openPostProcess(player, report, verdict, staffName)` 渲染面板、`GuiService#clickPostProcess` 处理点击。版式：槽 4 信息卡（#id / 被举报玩家 / 举报人）；处罚区 10 标签 + 11–15 最多 5 条模板 + 38「一键处罚全部」；奖励区 19 标签 + 20–24 最多 5 条模板 + 42「一键奖励全部」；40「跳过」、48 返回详情、50 关闭。某区无模板时整区（标签 + 按钮）不渲染。超 5 条时按钮 lore 追加「另有 N 条将全部执行」。
+- 触发时机：`GuiService#clickVerdict` 在 `close` 成功且裁决为 `RESOLVED` 且 `postProcessAvailable()` 为真时改弹本面板，否则走原有 `afterDetailAction`。非 RESOLVED 裁决（REJECTED / DUPLICATE / INSUFFICIENT）不弹面板，行为与旧版逐字节一致。
+
+**门控**
+- `postProcessAvailable()` 为单次布尔判断（`postProcess().enabled() && postProcess().hasAny()`）：增强层默认关闭（AGENTS 第 5 条），关闭或空模板时入口一次判断即返回，不渲染、不分配、不做额外计算。
+
+**安全**
+- 面板点击走 `handleClick` 的 `POST_PROCESS` 分支，`isAdminType` 纳入 `POST_PROCESS`，因此非管理员打开即被拒；「一键执行」额外需 `reportdesk.admin.close` 权限 + `adminActionAllowed`（300ms 管理限流，AGENTS 第 6 条）。跳过 / 返回 / 关闭无需额外权限。每条命令执行经 `plugin.audit` 异步落盘（AGENTS 第 7 条），主线程零存储 IO。
+
+**配置**
+- 新增 4 个配置项（`post-process.enabled` / `punishment-commands` / `reward-commands` / `max-per-command`）均提供默认值与非法值回退；总开关 `post-process.enabled` 进 `ConfigKeys` 注册为热切换布尔键（非 restart），命令列表为结构项与 `punishments` 一致不进逐条编辑器。
+
+**i18n**
+- 新增 21 个 GUI 文案键（`gui.post-process-*`）同步进入全部 12 个 `lang/*.yml`（`MessagesTest` 键完整性校验通过）；`zh_CN` / `en_US` 额外补 `post-process.enabled` 的 config-label 与 config-desc、`post-process` 段的 section / section-desc。
+
+**测试**
+- 新增 `PostProcessConfigTest`（5 项：默认关闭且无模板、bundled 配置零告警、enabled 与模板读取、`max-per-command` 越界钳制到 [1,2000]、`post-process.enabled` 是可热切换键且归入 post-process 段）。
+- 新增 `PostProcessServiceTest`（5 项：全占位符替换、前导 `/` 去除、null 裁决/操作人渲染为空串、裁决小写化、多行详情压平为单行）。
+- 新增 `GuiServicePostProcessTest`（4 项：模板槽位保持在卡片内容区、操作按钮保持在导航栏上一行、标签不落在边框上、16 个槽位属主互不冲突）。
+- 全量 `./gradlew test build` 通过（343 项）。
+
+ReportDesk 1.3.0 (unreleased) adds a manual post-processing action layer (P2#21, enhancement, off by default). When a staff member closes a report as RESOLVED and `post-process.enabled` is true with at least one template configured, a confirmation panel opens immediately after the close: the top half lists preset punishment templates run against the reported player (`%player%`) and the bottom half lists preset reward templates run against the reporter (`%reporter%`). Each side has a "run all" button that executes every configured command in sequence; a "skip" button closes the panel without running anything. The panel reuses the shared three-tier card frame and bottom navigation bar, so it looks identical to every other ReportDesk menu. Every executed command is audited asynchronously (`POST_PROCESS_PUNISH` / `POST_PROCESS_REWARD`). Non-RESOLVED verdicts (REJECTED / DUPLICATE / INSUFFICIENT) and a disabled or empty layer fall through to the original `afterDetailAction` path, so the default behaviour is byte-for-byte unchanged.
+
+Configuration is fully driven by the new `post-process` section of `config.yml`: `enabled` (hot-reloadable master switch, default `false`), `punishment-commands` and `reward-commands` (structural command lists with the same placeholder set as `PunishmentService` plus `%reporter%`), and `max-per-command` (per-template character cap, default 200, clamped to `[1, 2000]`). The command lists are structural settings, exactly like `punishments.resolved-commands`, and therefore do not enter the in-game per-key editor; only the master switch is registered in `ConfigKeys` as a reloadable boolean.
+
+The new service class `PostProcessService` (in `com.reportdesk.service`) exposes `enabled()`, `hasAny()`, `commands(Role)` and `execute(Role, Report, Verdict, Player)` and is wired into the plugin as `plugin.postProcess()`. Execution mirrors `PunishmentService`: commands are dispatched on the main thread (or scheduled back onto it when called off-thread), and audit entries are written asynchronously through `plugin.audit`. The GUI surface adds `ReportDeskHolder.Type.POST_PROCESS`, a `postProcessAvailable()` single-boolean gate (AGENTS rule 5), and the render/click methods `openPostProcess` / `clickPostProcess` with the slot constants `POST_PROCESS_PUNISH_SLOTS` / `POST_PROCESS_REWARD_SLOTS` / `POST_PROCESS_PUNISH_ALL` / `POST_PROCESS_REWARD_ALL` / `POST_PROCESS_SKIP`. Twenty-one new GUI message keys ship in all 12 `lang/*.yml` files, and `zh_CN` / `en_US` additionally carry the config-editor label/description for the new key.
+
 ### 拖拽取消加固 + 回归测试（GUI 面板事件，修复，2026-12-05）
 
 ReportDesk 1.3.0（未发布）加强了 GUI 面板的事件安全性：`GuiClickListener` 的拖拽处理（`onDrag`）过去带 `ignoreCancelled = true`，当其它插件或服务端先把拖拽事件取消时，本插件会**跳过**拖拽处理、不重新取消，导致面板物品在某些时序下**仍可被拖走**。本批次把 `onDrag` 改为无条件必触发（与 `onClick` 一致），并补上回归测试，杜绝"能随意拖拽、点了没反应"这类面板失控。

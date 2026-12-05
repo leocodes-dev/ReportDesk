@@ -377,6 +377,35 @@ gui:
   verdict-insufficient-name: '<yellow>证据不足'
   verdict-insufficient-lore:
     - '<gray>标记为证据不足并关闭'
+  # 处理完成后的「一键处罚 / 奖励」操作面板（P2#21，增强层，默认关闭）。
+  post-process-title: '<dark_aqua>结案 #%id% <dark_gray>» <gray>处罚 / 奖励'
+  post-process-info-name: '<white>举报 #%id%'
+  post-process-info-lore:
+    - '<gray>被举报玩家：<white>%target%'
+    - '<gray>举报人：<white>%reporter%'
+    - '<gray>对下方模板一键执行，或跳过'
+  post-process-punish-label: '<red>» 处罚目标 <white>%target%'
+  post-process-punish-name: '<red>处罚'
+  post-process-punish-lore:
+    - '<gray>对 <white>%target%</white> 执行'
+  post-process-punish-all-name: '<red>一键处罚全部'
+  post-process-punish-all-lore:
+    - '<gray>依次执行全部处罚模板'
+  post-process-reward-label: '<gold>» 奖励举报人 <white>%reporter%'
+  post-process-reward-name: '<gold>奖励'
+  post-process-reward-lore:
+    - '<gray>对 <white>%reporter%</white> 执行'
+  post-process-reward-all-name: '<gold>一键奖励全部'
+  post-process-reward-all-lore:
+    - '<gray>依次执行全部奖励模板'
+  post-process-command-line: '<gray>命令：<dark_gray>%text%'
+  post-process-command-more: '<gray>另有 %count% 条，将全部执行'
+  post-process-skip-name: '<dark_gray>跳过'
+  post-process-skip-lore:
+    - '<gray>不执行任何处罚或奖励，返回'
+  post-process-skipped: '<gray>已跳过举报 #%id% 的处罚 / 奖励。'
+  post-process-punish-done: '<green>已对 #%id% 触发 %count% 条处罚。'
+  post-process-reward-done: '<green>已为 #%id% 的举报人触发 %count% 条奖励。'
   notes-title: '<dark_aqua>举报 #%id% <dark_gray>» <gray>备注'
   notes-item-name: '<white>%author% <dark_gray>| <gray>%time%'
   notes-item-lore:
@@ -751,6 +780,7 @@ gui:
       notifications: '管理员提醒、举报人通知、关注列表和 Webhook。'
       evidence: '举报证据的采集范围、保留时间和自动检测。'
       punishments: '举报结案后的联动处罚开关。'
+      post-process: '举报结案（核实成立）后弹出的一键处罚 / 奖励操作面板（增强层，默认关闭）。'
       audit: '管理操作审计日志的开关、保留与分页。'
       security: '输入长度、备注上限和玩家名校验。'
       config-editor: '在线修改 config.yml 的开关、备份与输入限制。'
@@ -904,6 +934,8 @@ gui:
           chat-spam-threshold: '刷屏阈值（窗口内消息数）'
       punishments:
         enabled: '启用联动处罚'
+      post-process:
+        enabled: '启用结案后一键处罚 / 奖励面板'
       audit:
         enabled: '启用审计日志'
         retention-days: '审计保留天数'
@@ -1088,6 +1120,8 @@ gui:
           chat-spam-threshold: '自动检测窗口内触发刷屏检测的聊天消息数。'
       punishments:
         enabled: '举报结案时允许执行配置的处罚命令。'
+      post-process:
+        enabled: '举报被核实成立后，弹出可一键执行预设处罚（对被举报玩家）与奖励（对举报人）模板的操作面板；也可跳过。增强层，默认关闭。'
       audit:
         enabled: '记录管理操作和配置修改。'
         retention-days: '审计日志在存储中保留的天数。'
@@ -1244,6 +1278,7 @@ gui:
       gui: '界面'
       evidence: '证据采集'
       punishments: '联动处罚'
+      post-process: '结案后一键处罚 / 奖励'
       audit: '审计'
       smart-priority: '智能优先级'
 

@@ -377,6 +377,34 @@ gui:
   verdict-insufficient-name: '<yellow>증거 부족'
   verdict-insufficient-lore:
     - '<gray>증거 부족으로 표시하고 종료'
+  post-process-title: '<dark_aqua>사건 #%id% <dark_gray>» <gray>처벌 / 보상'
+  post-process-info-name: '<white>신고 #%id%'
+  post-process-info-lore:
+    - '<gray>신고 대상: <white>%target%'
+    - '<gray>신고자: <white>%reporter%'
+    - '<gray>아래 템플릿을 한 번에 실행하거나 건너뛰기'
+  post-process-punish-label: '<red>» <white>%target% 처벌'
+  post-process-punish-name: '<red>처벌'
+  post-process-punish-lore:
+    - '<gray><white>%target% 대상 실행'
+  post-process-punish-all-name: '<red>모든 처벌 실행'
+  post-process-punish-all-lore:
+    - '<gray>모든 처벌 템플릿 실행'
+  post-process-reward-label: '<gold>» <white>%reporter% 보상'
+  post-process-reward-name: '<gold>보상'
+  post-process-reward-lore:
+    - '<gray><white>%reporter% 대상 실행'
+  post-process-reward-all-name: '<gold>모든 보상 실행'
+  post-process-reward-all-lore:
+    - '<gray>모든 보상 템플릿 실행'
+  post-process-command-line: '<gray>명령어: <dark_gray>%text%'
+  post-process-command-more: '<gray>나머지 %count% 개도 모두 실행됩니다'
+  post-process-skip-name: '<dark_gray>건너뛰기'
+  post-process-skip-lore:
+    - '<gray>아무것도 실행하지 않고 돌아가기'
+  post-process-skipped: '<gray>신고 #%id% 의 처벌 / 보상을 건너뛰었습니다.'
+  post-process-punish-done: '<green>#%id% 에 %count% 건의 처벌을 실행했습니다.'
+  post-process-reward-done: '<green>#%id% 신고자에게 %count% 건의 보상을 실행했습니다.'
   notes-title: '<dark_aqua>신고 #%id% <dark_gray>» <gray>메모'
   notes-item-name: '<white>%author% <dark_gray>| <gray>%time%'
   notes-item-lore:

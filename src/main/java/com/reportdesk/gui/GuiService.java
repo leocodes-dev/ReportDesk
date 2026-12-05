@@ -38,6 +38,7 @@ import com.reportdesk.core.Verdict;
 import com.reportdesk.i18n.MessageKeys;
 import com.reportdesk.i18n.Messages;
 import com.reportdesk.service.NotificationService;
+import com.reportdesk.service.PostProcessService;
 import com.reportdesk.service.ReportService;
 import com.reportdesk.util.TimeText;
 import java.util.ArrayList;
@@ -3193,6 +3194,8 @@ public final class GuiService {
 
       case VERDICT -> clickVerdict(player, holder, slot);
 
+      case POST_PROCESS -> clickPostProcess(player, holder, slot);
+
       case DELETE -> clickDelete(player, holder, slot);
 
       case NOTES -> clickNotes(player, holder, slot);
@@ -4106,7 +4109,256 @@ public final class GuiService {
 
     notifyResult(player, result);
 
+    if (result.success() && verdict == Verdict.RESOLVED && postProcessAvailable()) {
+
+      openPostProcess(player, result.report(), verdict, player.getName());
+
+      return;
+    }
+
     afterDetailAction(player, result);
+  }
+
+  /**
+   * Gate for the post-processing action layer: a single boolean check (enhancement layer, off by
+   *
+   * <p>default; AGENTS rule 5). True only when the layer is enabled <em>and</em> at least one
+   *
+   * <p>punishment or reward template is configured, so an empty layer never opens an empty panel.
+   */
+  boolean postProcessAvailable() {
+
+    return plugin.postProcess().enabled() && plugin.postProcess().hasAny();
+  }
+
+  // ---------------------------------------------------------------------
+
+  // Post-processing action layer (P2#21): after a RESOLVED close, let staff one-click run the
+  // configured punishment templates against the reported player and/or reward templates against
+  // the reporter, or skip. Enhancement layer, off by default.
+
+  // ---------------------------------------------------------------------
+
+  /** Punishment template display slots, top-left row of the card (slots 11-15). */
+  static final int POST_PROCESS_PUNISH_LABEL = 10;
+
+  static final int[] POST_PROCESS_PUNISH_SLOTS = {11, 12, 13, 14, 15};
+
+  /** Reward template display slots, middle row of the card (slots 20-24). */
+  static final int POST_PROCESS_REWARD_LABEL = 19;
+
+  static final int[] POST_PROCESS_REWARD_SLOTS = {20, 21, 22, 23, 24};
+
+  /** "Execute all punishments" button, above the nav bar. */
+  static final int POST_PROCESS_PUNISH_ALL = 38;
+
+  /** "Execute all rewards" button, above the nav bar. */
+  static final int POST_PROCESS_REWARD_ALL = 42;
+
+  /** "Skip" button, above the nav bar. */
+  static final int POST_PROCESS_SKIP = 40;
+
+  /**
+   * Opens the post-processing panel for a freshly RESOLVED report. Only called when
+   * {@link #postProcessAvailable()} is true, so a missing/empty layer never shows an empty panel.
+   */
+  public void openPostProcess(Player player, Report report, Verdict verdict, String staffName) {
+
+    if (report == null) {
+
+      return;
+    }
+
+    ReportDeskHolder holder = ReportDeskHolder.of(ReportDeskHolder.Type.POST_PROCESS, report.id());
+
+    holder.putAttribute("verdict", verdict.name());
+
+    Inventory inventory =
+        create(
+            holder,
+            MessageKeys.GUI_POST_PROCESS_TITLE,
+            Map.of("id", String.valueOf(report.id())));
+
+    Map<String, String> info =
+        Map.of(
+            "id", String.valueOf(report.id()),
+            "target", report.targetName(),
+            "reporter", report.reporterName());
+
+    inventory.setItem(
+        HEADER_SLOT,
+        item(
+            Material.BOOK,
+            plugin.messages().component(MessageKeys.GUI_POST_PROCESS_INFO_NAME, info),
+            plugin.messages().components(MessageKeys.GUI_POST_PROCESS_INFO_LORE, info)));
+
+    PostProcessService pp = plugin.postProcess();
+
+    List<String> punish = pp.commands(PostProcessService.Role.PUNISH);
+
+    List<String> reward = pp.commands(PostProcessService.Role.REWARD);
+
+    renderPostProcessRole(inventory, punish, POST_PROCESS_PUNISH_LABEL, POST_PROCESS_PUNISH_SLOTS,
+        MessageKeys.GUI_POST_PROCESS_PUNISH_LABEL,
+        MessageKeys.GUI_POST_PROCESS_PUNISH_NAME,
+        MessageKeys.GUI_POST_PROCESS_PUNISH_LORE,
+        POST_PROCESS_PUNISH_ALL,
+        MessageKeys.GUI_POST_PROCESS_PUNISH_ALL_NAME,
+        MessageKeys.GUI_POST_PROCESS_PUNISH_ALL_LORE,
+        info);
+
+    renderPostProcessRole(inventory, reward, POST_PROCESS_REWARD_LABEL, POST_PROCESS_REWARD_SLOTS,
+        MessageKeys.GUI_POST_PROCESS_REWARD_LABEL,
+        MessageKeys.GUI_POST_PROCESS_REWARD_NAME,
+        MessageKeys.GUI_POST_PROCESS_REWARD_LORE,
+        POST_PROCESS_REWARD_ALL,
+        MessageKeys.GUI_POST_PROCESS_REWARD_ALL_NAME,
+        MessageKeys.GUI_POST_PROCESS_REWARD_ALL_LORE,
+        info);
+
+    inventory.setItem(
+        POST_PROCESS_SKIP,
+        item(
+            Material.ENDER_EYE,
+            component(MessageKeys.GUI_POST_PROCESS_SKIP_NAME),
+            components(MessageKeys.GUI_POST_PROCESS_SKIP_LORE)));
+
+    backButton(inventory);
+
+    closeButton(inventory);
+
+    fill(inventory, holder);
+
+    player.openInventory(inventory);
+  }
+
+  /**
+   * Renders one role block (label + up to five visible templates + an "execute all" button). The
+   * whole block is omitted when the role has no configured commands.
+   */
+  private void renderPostProcessRole(
+      Inventory inventory,
+      List<String> commands,
+      int labelSlot,
+      int[] slots,
+      String labelNameKey,
+      String nameKey,
+      String loreKey,
+      int allSlot,
+      String allNameKey,
+      String allLoreKey,
+      Map<String, String> info) {
+
+    if (commands.isEmpty()) {
+
+      return;
+    }
+
+    inventory.setItem(
+        labelSlot,
+        item(Material.COMPARATOR, component(labelNameKey), List.of()));
+
+    int count = Math.min(commands.size(), slots.length);
+
+    for (int i = 0; i < count; i++) {
+
+      String command = commands.get(i);
+
+      List<String> lore =
+          new ArrayList<>(components(loreKey, info));
+
+      lore.add(plugin.messages().component(MessageKeys.GUI_POST_PROCESS_COMMAND_LINE, Map.of("text", command)));
+
+      inventory.setItem(slots[i], item(Material.PAPER, component(nameKey), lore));
+    }
+
+    int remaining = commands.size() - count;
+
+    List<String> allLoreList = components(allLoreKey);
+
+    if (remaining > 0) {
+
+      allLoreList.add(
+          plugin.messages()
+              .component(
+                  MessageKeys.GUI_POST_PROCESS_COMMAND_MORE, Map.of("count", String.valueOf(remaining))));
+    }
+
+    inventory.setItem(
+        allSlot,
+        item(Material.GLOWSTONE_DUST, component(allNameKey), allLoreList));
+  }
+
+  private void clickPostProcess(Player player, ReportDeskHolder holder, int slot) {
+
+    if (slot == CLOSE_SLOT || slot == POST_PROCESS_SKIP) {
+
+      player.closeInventory();
+
+      if (slot == POST_PROCESS_SKIP) {
+
+        send(player, MessageKeys.GUI_POST_PROCESS_SKIPPED, Map.of("id", String.valueOf(holder.reportId())));
+      }
+
+      return;
+    }
+
+    if (slot == BACK_SLOT) {
+
+      openDetail(player, holder.reportId());
+
+      return;
+    }
+
+    if (slot != POST_PROCESS_PUNISH_ALL && slot != POST_PROCESS_REWARD_ALL) {
+
+      return;
+    }
+
+    if (!requirePermission(player, "reportdesk.admin.close")) {
+
+      return;
+    }
+
+    if (!adminActionAllowed(player)) {
+
+      return;
+    }
+
+    PostProcessService.Role role =
+        slot == POST_PROCESS_PUNISH_ALL
+            ? PostProcessService.Role.PUNISH
+            : PostProcessService.Role.REWARD;
+
+    Report report = plugin.repository().get(holder.reportId()).orElse(null);
+
+    if (report == null) {
+
+      player.closeInventory();
+
+      send(player, MessageKeys.GENERAL_REPORT_NOT_FOUND, Map.of("id", String.valueOf(holder.reportId())));
+
+      return;
+    }
+
+    Verdict verdict = Verdict.parse(holder.attribute("verdict", Verdict.RESOLVED.name()));
+
+    int executed = plugin.postProcess().execute(role, report, verdict, player);
+
+    play(player, executed > 0 ? plugin.config().gui().soundSuccess() : plugin.config().gui().soundError());
+
+    send(
+        player,
+        role == PostProcessService.Role.PUNISH
+            ? MessageKeys.GUI_POST_PROCESS_PUNISH_DONE
+            : MessageKeys.GUI_POST_PROCESS_REWARD_DONE,
+        Map.of(
+            "id", String.valueOf(report.id()),
+            "count", String.valueOf(executed)));
+
+    // Re-render so the templates still show; a second click on the same button is idempotent
+    // (the layer is stateless - commands are re-run), which is acceptable for a manual action.
+    openPostProcess(player, report, verdict, player.getName());
   }
 
   private void clickDelete(Player player, ReportDeskHolder holder, int slot) {
@@ -4801,7 +5053,8 @@ public final class GuiService {
               ADMIN_MISC,
               ADMIN_AUDIT,
               ADMIN_CONFIRM,
-              ADMIN_CHAT ->
+              ADMIN_CHAT,
+              POST_PROCESS ->
           true;
 
       default -> false;

@@ -355,6 +355,15 @@ public final class ConfigLoader {
             list(punishments, "resolved-commands", List.of()),
             list(punishments, "rejected-commands", List.of()));
 
+    ConfigSource postProcess = root.section("post-process");
+
+    PluginConfig.PostProcess postProcessSettings =
+        new PluginConfig.PostProcess(
+            bool(postProcess, "enabled", false),
+            list(postProcess, "punishment-commands", List.of()),
+            list(postProcess, "reward-commands", List.of()),
+            integer(postProcess, "max-per-command", PluginConfig.PostProcess.MAX_PER_COMMAND_DEFAULT, 1, 2000));
+
     PluginConfig.Audit auditSettings =
         new PluginConfig.Audit(
             bool(audit, "enabled", true),
@@ -418,7 +427,8 @@ public final class ConfigLoader {
         defaultCategory,
         smartSettings,
         bedrockFormsSettings,
-        languageSettings);
+        languageSettings,
+        postProcessSettings);
   }
 
   private PluginConfig.SmartPriority.GarbageAction parseSmartGarbageAction(String raw) {

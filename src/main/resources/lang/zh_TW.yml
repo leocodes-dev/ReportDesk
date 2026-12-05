@@ -377,6 +377,34 @@ gui:
   verdict-insufficient-name: '<yellow>證據不足'
   verdict-insufficient-lore:
     - '<gray>標記為證據不足並關閉'
+  post-process-title: '<dark_aqua>案件 #%id% <dark_gray>» <gray>處罰 / 獎勵'
+  post-process-info-name: '<white>檢舉 #%id%'
+  post-process-info-lore:
+    - '<gray>被檢舉玩家：<white>%target%'
+    - '<gray>檢舉人：<white>%reporter%'
+    - '<gray>對下方模板一鍵執行，或跳過'
+  post-process-punish-label: '<red>» 處罰 <white>%target%'
+  post-process-punish-name: '<red>處罰'
+  post-process-punish-lore:
+    - '<gray>對 <white>%target% 執行'
+  post-process-punish-all-name: '<red>一鍵處罰全部'
+  post-process-punish-all-lore:
+    - '<gray>依序執行全部處罰模板'
+  post-process-reward-label: '<gold>» 獎勵 <white>%reporter%'
+  post-process-reward-name: '<gold>獎勵'
+  post-process-reward-lore:
+    - '<gray>對 <white>%reporter% 執行'
+  post-process-reward-all-name: '<gold>一鍵獎勵全部'
+  post-process-reward-all-lore:
+    - '<gray>依序執行全部獎勵模板'
+  post-process-command-line: '<gray>指令：<dark_gray>%text%'
+  post-process-command-more: '<gray>另有 %count% 條，將全部執行'
+  post-process-skip-name: '<dark_gray>跳過'
+  post-process-skip-lore:
+    - '<gray>不執行任何處罰或獎勵，返回'
+  post-process-skipped: '<gray>已跳過檢舉 #%id% 的處罰 / 獎勵。'
+  post-process-punish-done: '<green>已對 #%id% 觸發 %count% 條處罰。'
+  post-process-reward-done: '<green>已為 #%id% 的檢舉人觸發 %count% 條獎勵。'
   notes-title: '<dark_aqua>檢舉 #%id% <dark_gray>» <gray>備註'
   notes-item-name: '<white>%author% <dark_gray>| <gray>%time%'
   notes-item-lore:

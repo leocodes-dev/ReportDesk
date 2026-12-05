@@ -377,6 +377,34 @@ gui:
   verdict-insufficient-name: '<yellow>Preuves insuffisantes'
   verdict-insufficient-lore:
     - '<gray>Marquer comme insuffisant et fermer'
+  post-process-title: '<dark_aqua>Cas #%id% <dark_gray>» <gray>Punir / Récompenser'
+  post-process-info-name: '<white>Signalement #%id%'
+  post-process-info-lore:
+    - '<gray>Signalé : <white>%target%'
+    - '<gray>Signaleur : <white>%reporter%'
+    - '<gray>Exécuter les modèles en un clic ou ignorer'
+  post-process-punish-label: '<red>» Punir <white>%target%'
+  post-process-punish-name: '<red>Punir'
+  post-process-punish-lore:
+    - '<gray>Exécuter contre <white>%target%'
+  post-process-punish-all-name: '<red>Exécuter toutes les sanctions'
+  post-process-punish-all-lore:
+    - '<gray>Exécute tous les modèles de sanction'
+  post-process-reward-label: '<gold>» Récompenser <white>%reporter%'
+  post-process-reward-name: '<gold>Récompenser'
+  post-process-reward-lore:
+    - '<gray>Exécuter contre <white>%reporter%'
+  post-process-reward-all-name: '<gold>Exécuter toutes les récompenses'
+  post-process-reward-all-lore:
+    - '<gray>Exécute tous les modèles de récompense'
+  post-process-command-line: '<gray>Commande : <dark_gray>%text%'
+  post-process-command-more: '<gray>%count% autres seront exécutés'
+  post-process-skip-name: '<dark_gray>Ignorer'
+  post-process-skip-lore:
+    - '<gray>Ne rien exécuter et revenir'
+  post-process-skipped: '<gray>Sanction / récompense du signalement #%id% ignorées.'
+  post-process-punish-done: '<green>%count% sanction(s) déclenchée(s) pour #%id%.'
+  post-process-reward-done: '<green>%count% récompense(s) déclenchée(s) pour le signaleur de #%id%.'
   notes-title: '<dark_aqua>Signalement #%id% <dark_gray>» <gray>Notes'
   notes-item-name: '<white>%author% <dark_gray>| <gray>%time%'
   notes-item-lore:

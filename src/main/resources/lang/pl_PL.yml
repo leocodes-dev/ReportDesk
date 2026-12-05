@@ -377,6 +377,34 @@ gui:
   verdict-insufficient-name: '<yellow>Niewystarczające dowody'
   verdict-insufficient-lore:
     - '<gray>Oznacz jako niewystarczające i zamknij'
+  post-process-title: '<dark_aqua>Sprawa #%id% <dark_gray>» <gray>Kara / Nagroda'
+  post-process-info-name: '<white>Zgłoszenie #%id%'
+  post-process-info-lore:
+    - '<gray>Zgłoszony: <white>%target%'
+    - '<gray>Wnioskodawca: <white>%reporter%'
+    - '<gray>Wykonaj szablony jednym kliknięciem lub pomiń'
+  post-process-punish-label: '<red>» Zakaraj <white>%target%'
+  post-process-punish-name: '<red>Kara'
+  post-process-punish-lore:
+    - '<gray>Wykonaj wobec <white>%target%'
+  post-process-punish-all-name: '<red>Wszystkie kary'
+  post-process-punish-all-lore:
+    - '<gray>Wykonaj wszystkie szablony kar'
+  post-process-reward-label: '<gold>» Nagrodź <white>%reporter%'
+  post-process-reward-name: '<gold>Nagroda'
+  post-process-reward-lore:
+    - '<gray>Wykonaj wobec <white>%reporter%'
+  post-process-reward-all-name: '<gold>Wszystkie nagrody'
+  post-process-reward-all-lore:
+    - '<gray>Wykonaj wszystkie szablony nagród'
+  post-process-command-line: '<gray>komenda: <dark_gray>%text%'
+  post-process-command-more: '<gray>Pozostałe %count% zostaną wykonane'
+  post-process-skip-name: '<dark_gray>Pomiń'
+  post-process-skip-lore:
+    - '<gray>Nie wykonuj niczego i wróć'
+  post-process-skipped: '<gray>Pominięto karę / nagrodę dla zgłoszenia #%id%.'
+  post-process-punish-done: '<green>Wyznaczono %count% kar dla #%id%.'
+  post-process-reward-done: '<green>Wyznaczono %count% nagród dla zgłaszającego #%id%.'
   notes-title: '<dark_aqua>Zgłoszenie #%id% <dark_gray>» <gray>Notatki'
   notes-item-name: '<white>%author% <dark_gray>| <gray>%time%'
   notes-item-lore:

@@ -377,6 +377,34 @@ gui:
   verdict-insufficient-name: '<yellow>Beweise unzureichend'
   verdict-insufficient-lore:
     - '<gray>Als unzureichend markieren und schließen'
+  post-process-title: '<dark_aqua>Fall #%id% <dark_gray>» <gray>Bestrafen / Belohnen'
+  post-process-info-name: '<white>Meldung #%id%'
+  post-process-info-lore:
+    - '<gray>Melder: <white>%target%'
+    - '<gray>Denunziant: <white>%reporter%'
+    - '<gray>Vorlagen per Klick ausführen oder überspringen'
+  post-process-punish-label: '<red>» <white>%target% bestrafen'
+  post-process-punish-name: '<red>Bestrafen'
+  post-process-punish-lore:
+    - '<gray>Gegen <white>%target% ausführen'
+  post-process-punish-all-name: '<red>Alle Strafen ausführen'
+  post-process-punish-all-lore:
+    - '<gray>Führt alle Straf-Vorlagen aus'
+  post-process-reward-label: '<gold>» <white>%reporter% belohnen'
+  post-process-reward-name: '<gold>Belohnen'
+  post-process-reward-lore:
+    - '<gray>Gegen <white>%reporter% ausführen'
+  post-process-reward-all-name: '<gold>Alle Belohnungen ausführen'
+  post-process-reward-all-lore:
+    - '<gray>Führt alle Belohnungs-Vorlagen aus'
+  post-process-command-line: '<gray>Befehl: <dark_gray>%text%'
+  post-process-command-more: '<gray>Weitere %count% werden ausgeführt'
+  post-process-skip-name: '<dark_gray>Überspringen'
+  post-process-skip-lore:
+    - '<gray>Nichts ausführen und zurück'
+  post-process-skipped: '<gray>Bestrafung / Belohnung für Meldung #%id% übersprungen.'
+  post-process-punish-done: '<green>%count% Strafe(n) für #%id% ausgelöst.'
+  post-process-reward-done: '<green>%count% Belohnung(en) für den Denunzianten von #%id% ausgelöst.'
   notes-title: '<dark_aqua>Meldung #%id% <dark_gray>» <gray>Notizen'
   notes-item-name: '<white>%author% <dark_gray>| <gray>%time%'
   notes-item-lore:

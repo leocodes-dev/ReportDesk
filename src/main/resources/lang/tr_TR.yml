@@ -377,6 +377,34 @@ gui:
   verdict-insufficient-name: '<yellow>Kanıt yetersiz'
   verdict-insufficient-lore:
     - '<gray>Yetersiz olarak işaretle ve kapat'
+  post-process-title: '<dark_aqua>Dava #%id% <dark_gray>» <gray>Cezala / Ödüllendir'
+  post-process-info-name: '<white>Şikayet #%id%'
+  post-process-info-lore:
+    - '<gray>Şikayet edilen: <white>%target%'
+    - '<gray>Şikayetçi: <white>%reporter%'
+    - '<gray>Şablonları tek tıkla uygula veya atla'
+  post-process-punish-label: '<red>» <white>%target% cezalandır'
+  post-process-punish-name: '<red>Cezalandır'
+  post-process-punish-lore:
+    - '<gray><white>%target% üzerine uygula'
+  post-process-punish-all-name: '<red>Tüm Cezaları Uygula'
+  post-process-punish-all-lore:
+    - '<gray>Tüm ceza şablonlarını uygular'
+  post-process-reward-label: '<gold>» <white>%reporter% ödüllendir'
+  post-process-reward-name: '<gold>Ödüllendir'
+  post-process-reward-lore:
+    - '<gray><white>%reporter% üzerine uygula'
+  post-process-reward-all-name: '<gold>Tüm Ödülleri Uygula'
+  post-process-reward-all-lore:
+    - '<gray>Tüm ödül şablonlarını uygular'
+  post-process-command-line: '<gray>Komut: <dark_gray>%text%'
+  post-process-command-more: '<gray>Diğer %count% komut da uygulanacak'
+  post-process-skip-name: '<dark_gray>Atla'
+  post-process-skip-lore:
+    - '<gray>Hiçbir şeyi uygulama ve dön'
+  post-process-skipped: '<gray>Şikayet #%id% için ceza / ödül atlandı.'
+  post-process-punish-done: '<green>#%id% için %count% ceza tetiklendi.'
+  post-process-reward-done: '<green>#%id% şikayetçisi için %count% ödül tetiklendi.'
   notes-title: '<dark_aqua>Şikayet #%id% <dark_gray>» <gray>Notlar'
   notes-item-name: '<white>%author% <dark_gray>| <gray>%time%'
   notes-item-lore:

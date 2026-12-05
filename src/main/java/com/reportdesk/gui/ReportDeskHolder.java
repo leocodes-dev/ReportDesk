@@ -87,7 +87,9 @@ public final class ReportDeskHolder implements InventoryHolder {
 
     HISTORY_DETAIL,
 
-    HISTORY_REPLIES
+    HISTORY_REPLIES,
+
+    POST_PROCESS
   }
 
   private final Type type;

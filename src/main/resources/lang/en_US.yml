@@ -377,6 +377,35 @@ gui:
   verdict-insufficient-name: '<yellow>Insufficient evidence'
   verdict-insufficient-lore:
     - '<gray>Mark as insufficient and close'
+  # Post-processing action panel (P2#21): one-click punishment / reward after a RESOLVED close.
+  post-process-title: '<dark_aqua>Case #%id% <dark_gray>» <gray>Punish / Reward'
+  post-process-info-name: '<white>Report #%id%'
+  post-process-info-lore:
+    - '<gray>Reported player: <white>%target%'
+    - '<gray>Reporter: <white>%reporter%'
+    - '<gray>Run the templates below in one click, or skip'
+  post-process-punish-label: '<red>» Punish <white>%target%'
+  post-process-punish-name: '<red>Punish'
+  post-process-punish-lore:
+    - '<gray>Run against <white>%target%'
+  post-process-punish-all-name: '<red>Run All Punishments'
+  post-process-punish-all-lore:
+    - '<gray>Execute every punishment template'
+  post-process-reward-label: '<gold>» Reward <white>%reporter%'
+  post-process-reward-name: '<gold>Reward'
+  post-process-reward-lore:
+    - '<gray>Run against <white>%reporter%'
+  post-process-reward-all-name: '<gold>Run All Rewards'
+  post-process-reward-all-lore:
+    - '<gray>Execute every reward template'
+  post-process-command-line: '<gray>Command: <dark_gray>%text%'
+  post-process-command-more: '<gray>%count% more will all be executed'
+  post-process-skip-name: '<dark_gray>Skip'
+  post-process-skip-lore:
+    - '<gray>Run nothing and return'
+  post-process-skipped: '<gray>Skipped punishment / reward for report #%id%.'
+  post-process-punish-done: '<green>Queued %count% punishment(s) for #%id%.'
+  post-process-reward-done: '<green>Queued %count% reward(s) for the reporter of #%id%.'
   notes-title: '<dark_aqua>Report #%id% <dark_gray>» <gray>Notes'
   notes-item-name: '<white>%author% <dark_gray>| <gray>%time%'
   notes-item-lore:
@@ -751,6 +780,7 @@ gui:
       notifications: 'Staff alerts, reporter notices, watchlist and webhooks.'
       evidence: 'What evidence is captured, how long it is kept and auto detection.'
       punishments: 'Whether closing a report can run configured punishment commands.'
+      post-process: 'After a report is confirmed resolved, a one-click panel to punish the reported player and/or reward the reporter (enhancement layer, off by default).'
       audit: 'Audit log toggles, retention and paging.'
       security: 'Input lengths, note limits and player name validation.'
       config-editor: 'Toggles, backups and input limits for editing config.yml in game.'
@@ -904,6 +934,8 @@ Detect Java Client Language
           chat-spam-threshold: 'Chat Spam Threshold (messages per window)'
       punishments:
         enabled: 'Enable Punishments'
+      post-process:
+        enabled: 'Enable Post-Processing Panel'
       audit:
         enabled: 'Enable Audit Log'
         retention-days: 'Audit Retention Days'
@@ -1088,6 +1120,8 @@ Probe Java clients for their system region language (best-effort).
           chat-spam-threshold: 'Number of chat messages inside the auto-detect window that trigger a chat-spam detection.'
       punishments:
         enabled: 'Allow configured punishment commands to run when a report is closed.'
+      post-process:
+        enabled: 'After a report is confirmed resolved, show a panel that can one-click run preset punishment templates (against the reported player) and reward templates (against the reporter), or skip. Enhancement layer, off by default.'
       audit:
         enabled: 'Record admin actions and config changes.'
         retention-days: 'How many days audit entries stay in storage.'
@@ -1244,6 +1278,7 @@ Probe Java clients for their system region language (best-effort).
       gui: 'Interface'
       evidence: 'Evidence'
       punishments: 'Punishments'
+      post-process: 'Post-Processing Actions'
       audit: 'Audit'
       smart-priority: 'Smart Priority'
 

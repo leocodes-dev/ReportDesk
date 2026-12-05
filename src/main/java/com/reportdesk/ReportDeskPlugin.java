@@ -47,6 +47,7 @@ import com.reportdesk.service.EvidenceService;
 import com.reportdesk.service.MaintenanceService;
 import com.reportdesk.service.NotificationService;
 import com.reportdesk.service.PendingNoticeService;
+import com.reportdesk.service.PostProcessService;
 import com.reportdesk.service.PunishmentService;
 import com.reportdesk.service.ReportService;
 import com.reportdesk.service.ReportViewService;
@@ -117,6 +118,8 @@ public final class ReportDeskPlugin extends JavaPlugin {
   private WebhookService webhook;
 
   private PunishmentService punishment;
+
+  private PostProcessService postProcess;
 
   private com.reportdesk.util.TaskScheduler taskScheduler;
 
@@ -205,6 +208,8 @@ public final class ReportDeskPlugin extends JavaPlugin {
             java.util.logging.Logger.getLogger("ReportDesk"));
 
     punishment = new PunishmentService(this);
+
+    postProcess = new PostProcessService(this);
 
     chatInput = new ChatInputService(this);
 
@@ -1008,6 +1013,11 @@ public final class ReportDeskPlugin extends JavaPlugin {
   public PunishmentService punishment() {
 
     return punishment;
+  }
+
+  public PostProcessService postProcess() {
+
+    return postProcess;
   }
 
   public ChatInputService chatInput() {

@@ -566,6 +566,47 @@ public final class MessageKeys {
 
   public static final String GUI_VERDICT_INSUFFICIENT_LORE = "gui.verdict-insufficient-lore";
 
+  // Post-processing action layer (P2#21): one-click punishment / reward after a RESOLVED close.
+  public static final String GUI_POST_PROCESS_TITLE = "gui.post-process-title";
+
+  public static final String GUI_POST_PROCESS_INFO_NAME = "gui.post-process-info-name";
+
+  public static final String GUI_POST_PROCESS_INFO_LORE = "gui.post-process-info-lore";
+
+  public static final String GUI_POST_PROCESS_PUNISH_LABEL = "gui.post-process-punish-label";
+
+  public static final String GUI_POST_PROCESS_PUNISH_NAME = "gui.post-process-punish-name";
+
+  public static final String GUI_POST_PROCESS_PUNISH_LORE = "gui.post-process-punish-lore";
+
+  public static final String GUI_POST_PROCESS_PUNISH_ALL_NAME = "gui.post-process-punish-all-name";
+
+  public static final String GUI_POST_PROCESS_PUNISH_ALL_LORE = "gui.post-process-punish-all-lore";
+
+  public static final String GUI_POST_PROCESS_REWARD_LABEL = "gui.post-process-reward-label";
+
+  public static final String GUI_POST_PROCESS_REWARD_NAME = "gui.post-process-reward-name";
+
+  public static final String GUI_POST_PROCESS_REWARD_LORE = "gui.post-process-reward-lore";
+
+  public static final String GUI_POST_PROCESS_REWARD_ALL_NAME = "gui.post-process-reward-all-name";
+
+  public static final String GUI_POST_PROCESS_REWARD_ALL_LORE = "gui.post-process-reward-all-lore";
+
+  public static final String GUI_POST_PROCESS_COMMAND_LINE = "gui.post-process-command-line";
+
+  public static final String GUI_POST_PROCESS_COMMAND_MORE = "gui.post-process-command-more";
+
+  public static final String GUI_POST_PROCESS_SKIP_NAME = "gui.post-process-skip-name";
+
+  public static final String GUI_POST_PROCESS_SKIP_LORE = "gui.post-process-skip-lore";
+
+  public static final String GUI_POST_PROCESS_SKIPPED = "gui.post-process-skipped";
+
+  public static final String GUI_POST_PROCESS_PUNISH_DONE = "gui.post-process-punish-done";
+
+  public static final String GUI_POST_PROCESS_REWARD_DONE = "gui.post-process-reward-done";
+
   public static final String GUI_NOTES_TITLE = "gui.notes-title";
 
   public static final String GUI_NOTES_ITEM_NAME = "gui.notes-item-name";

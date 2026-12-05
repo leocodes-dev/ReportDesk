@@ -377,6 +377,34 @@ gui:
   verdict-insufficient-name: '<yellow>Pruebas insuficientes'
   verdict-insufficient-lore:
     - '<gray>Marca como insuficiente y cierra'
+  post-process-title: '<dark_aqua>Caso #%id% <dark_gray>» <gray>Castigar / Recompensar'
+  post-process-info-name: '<white>Denuncia #%id%'
+  post-process-info-lore:
+    - '<gray>Denunciado: <white>%target%'
+    - '<gray>Denunciante: <white>%reporter%'
+    - '<gray>Ejecuta los modelos con un clic o omite'
+  post-process-punish-label: '<red>» Castigar a <white>%target%'
+  post-process-punish-name: '<red>Castigar'
+  post-process-punish-lore:
+    - '<gray>Ejecutar contra <white>%target%'
+  post-process-punish-all-name: '<red>Ejecutar Todas las Sanciones'
+  post-process-punish-all-lore:
+    - '<gray>Ejecuta todos los modelos de sanción'
+  post-process-reward-label: '<gold>» Recompensar a <white>%reporter%'
+  post-process-reward-name: '<gold>Recompensar'
+  post-process-reward-lore:
+    - '<gray>Ejecutar contra <white>%reporter%'
+  post-process-reward-all-name: '<gold>Ejecutar Todas las Recompensas'
+  post-process-reward-all-lore:
+    - '<gray>Ejecuta todos los modelos de recompensa'
+  post-process-command-line: '<gray>Comando: <dark_gray>%text%'
+  post-process-command-more: '<gray>Otros %count% se ejecutarán todos'
+  post-process-skip-name: '<dark_gray>Omitir'
+  post-process-skip-lore:
+    - '<gray>No ejecutar nada y volver'
+  post-process-skipped: '<gray>Se omitió la sanción / recompensa de la denuncia #%id%.'
+  post-process-punish-done: '<green>Se activaron %count% sanción(es) para #%id%.'
+  post-process-reward-done: '<green>Se activaron %count% recompensa(s) para el denunciante de #%id%.'
   notes-title: '<dark_aqua>Denuncia #%id% <dark_gray>» <gray>Notas'
   notes-item-name: '<white>%author% <dark_gray>| <gray>%time%'
   notes-item-lore:

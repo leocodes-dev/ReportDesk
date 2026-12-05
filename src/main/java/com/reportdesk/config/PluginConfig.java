@@ -47,7 +47,8 @@ public record PluginConfig(
     String defaultCategory,
     SmartPriority smartPriority,
     BedrockForms bedrockForms,
-    Language languageSettings) {
+    Language languageSettings,
+    PostProcess postProcess) {
 
   public PluginConfig {
 
@@ -64,11 +65,18 @@ public record PluginConfig(
     bedrockForms = bedrockForms == null ? defaultBedrockForms() : bedrockForms;
 
     languageSettings = languageSettings == null ? defaultLanguage() : languageSettings;
+
+    postProcess = postProcess == null ? defaultPostProcess() : postProcess;
   }
 
   private static BedrockForms defaultBedrockForms() {
 
     return new BedrockForms(false);
+  }
+
+  private static PostProcess defaultPostProcess() {
+
+    return new PostProcess(false, List.of(), List.of(), PostProcess.MAX_PER_COMMAND_DEFAULT);
   }
 
   private static SmartPriority defaultSmartPriority() {
@@ -365,6 +373,46 @@ public record PluginConfig(
 
   public record Punishments(
       boolean enabled, List<String> resolvedCommands, List<String> rejectedCommands) {}
+
+  /**
+   * Manual post-processing action layer, disabled by default. Unlike the automatic
+   *
+   * <p>{@code punishments} layer (which fires the instant a report is closed), this shows the
+   *
+   * <p>staff a confirmation GUI <em>after</em> a RESOLVED close so they can one-click execute the
+   *
+   * <p>configured punishment templates against the reported player and/or reward templates
+   *
+   * <p>against the reporter, or skip. The command lists are structural settings (like
+   *
+   * <p>{@code punishments.resolved-commands}); only the master switch is a hot-reloadable key.
+   */
+  public record PostProcess(
+      boolean enabled,
+      List<String> punishmentCommands,
+      List<String> rewardCommands,
+      int maxPerCommand) {
+
+    /** Default cap for the per-command length, clamped by {@link ConfigLoader}. */
+    public static final int MAX_PER_COMMAND_DEFAULT = 200;
+
+    public PostProcess {
+
+      punishmentCommands =
+          punishmentCommands == null ? List.of() : List.copyOf(punishmentCommands);
+
+      rewardCommands = rewardCommands == null ? List.of() : List.copyOf(rewardCommands);
+
+      maxPerCommand =
+          maxPerCommand <= 0 ? MAX_PER_COMMAND_DEFAULT : Math.min(maxPerCommand, 2000);
+    }
+
+    /** True when there is at least one configured punishment or reward command. */
+    public boolean hasAny() {
+
+      return !punishmentCommands.isEmpty() || !rewardCommands.isEmpty();
+    }
+  }
 
   public record Audit(boolean enabled, int retentionDays, int pageSize, int maxFileSizeMb) {}
 

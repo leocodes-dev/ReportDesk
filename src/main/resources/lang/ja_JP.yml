@@ -377,6 +377,34 @@ gui:
   verdict-insufficient-name: '<yellow>証拠不十分'
   verdict-insufficient-lore:
     - '<gray>証拠不十分としてマークしてクローズ'
+  post-process-title: '<dark_aqua>ケース #%id% <dark_gray>» <gray>処罰 / 報奨'
+  post-process-info-name: '<white>通報 #%id%'
+  post-process-info-lore:
+    - '<gray>通報対象：<white>%target%'
+    - '<gray>通報者：<white>%reporter%'
+    - '<gray>下段のテンプレートをワンクリック実行、またはスキップ'
+  post-process-punish-label: '<red>» <white>%target% を処罰'
+  post-process-punish-name: '<red>処罰'
+  post-process-punish-lore:
+    - '<gray><white>%target% に実行'
+  post-process-punish-all-name: '<red>全処罰を実行'
+  post-process-punish-all-lore:
+    - '<gray>全処罰テンプレートを順に実行'
+  post-process-reward-label: '<gold>» <white>%reporter% に報奨'
+  post-process-reward-name: '<gold>報奨'
+  post-process-reward-lore:
+    - '<gray><white>%reporter% に実行'
+  post-process-reward-all-name: '<gold>全報奨を実行'
+  post-process-reward-all-lore:
+    - '<gray>全報奨テンプレートを順に実行'
+  post-process-command-line: '<gray>コマンド：<dark_gray>%text%'
+  post-process-command-more: '<gray>残りの %count% も全て実行します'
+  post-process-skip-name: '<dark_gray>スキップ'
+  post-process-skip-lore:
+    - '<gray>何も実行せずに戻る'
+  post-process-skipped: '<gray>通報 #%id% の処罰 / 報奨をスキップしました。'
+  post-process-punish-done: '<green>#%id% に %count% 件の処罰を実行しました。'
+  post-process-reward-done: '<green>#%id% の通報者に %count% 件の報奨を実行しました。'
   notes-title: '<dark_aqua>通報 #%id% <dark_gray>» <gray>メモ'
   notes-item-name: '<white>%author% <dark_gray>| <gray>%time%'
   notes-item-lore:

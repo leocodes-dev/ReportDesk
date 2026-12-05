@@ -276,6 +276,7 @@ public final class ConfigKeys {
               "evidence.auto-detect.chat-spam-threshold",
               config -> config.evidence().autoDetect().chatSpamThreshold()),
           bool("punishments.enabled", config -> config.punishments().enabled()),
+          bool("post-process.enabled", config -> config.postProcess().enabled()),
           bool("audit.enabled", config -> config.audit().enabled()),
           intKey("audit.retention-days", config -> config.audit().retentionDays()),
           intKey("audit.page-size", config -> config.audit().pageSize()),

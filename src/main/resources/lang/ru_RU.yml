@@ -377,6 +377,34 @@ gui:
   verdict-insufficient-name: '<yellow>Недостаточно доказательств'
   verdict-insufficient-lore:
     - '<gray>Отметить недостаточной и закрыть'
+  post-process-title: '<dark_aqua>Дело #%id% <dark_gray>» <gray>Наказать / Наградить'
+  post-process-info-name: '<white>Жалоба #%id%'
+  post-process-info-lore:
+    - '<gray>Пожаловались на: <white>%target%'
+    - '<gray>Автор жалобы: <white>%reporter%'
+    - '<gray>Применить шаблоны в один клик или пропустить'
+  post-process-punish-label: '<red>» Наказать <white>%target%'
+  post-process-punish-name: '<red>Наказать'
+  post-process-punish-lore:
+    - '<gray>Выполнить против <white>%target%'
+  post-process-punish-all-name: '<red>Наказать (все)'
+  post-process-punish-all-lore:
+    - '<gray>Выполнить все шаблоны наказаний'
+  post-process-reward-label: '<gold>» Наградить <white>%reporter%'
+  post-process-reward-name: '<gold>Наградить'
+  post-process-reward-lore:
+    - '<gray>Выполнить против <white>%reporter%'
+  post-process-reward-all-name: '<gold>Наградить (все)'
+  post-process-reward-all-lore:
+    - '<gray>Выполнить все шаблоны наград'
+  post-process-command-line: '<gray>Команда: <dark_gray>%text%'
+  post-process-command-more: '<gray>Ещё %count% будут выполнены'
+  post-process-skip-name: '<dark_gray>Пропустить'
+  post-process-skip-lore:
+    - '<gray>Не выполнять ничего и вернуться'
+  post-process-skipped: '<gray>Наказание / награда по жалобе #%id% пропущены.'
+  post-process-punish-done: '<green>По жалобе #%id% запущено наказаний: %count%.'
+  post-process-reward-done: '<green>Автору жалобы #%id% запущено наград: %count%.'
   notes-title: '<dark_aqua>Жалоба #%id% <dark_gray>» <gray>Заметки'
   notes-item-name: '<white>%author% <dark_gray>| <gray>%time%'
   notes-item-lore:
