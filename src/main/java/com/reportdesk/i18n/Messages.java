@@ -439,6 +439,13 @@ public final class Messages {
       return Component.empty();
     }
 
+    // Legacy-format strings (the only thing Bukkit-level consumers on any core receive) cannot
+    // represent smooth gradients: the legacy serializer would expand a gradient into a per-char
+    // §x-hex run that clients display as garbage. Downgrade gradient tags to a solid colour of
+    // the first gradient stop before rendering, and key the static caches on the downgraded text
+    // so the rewrite happens exactly once per distinct template.
+    final String usable = downgradeGradients(template);
+
     try {
 
       if (placeholders == null || placeholders.isEmpty()) {
@@ -447,7 +454,7 @@ public final class Messages {
         // The GUI re-renders the same fixed item names and lore lines on every open / page
         // turn, so this collapses hundreds of identical MiniMessage parses per panel into one.
         return STATIC_COMPONENT_CACHE.computeIfAbsent(
-            template,
+            usable,
             text -> {
               try {
 
@@ -462,7 +469,7 @@ public final class Messages {
             });
       }
 
-      String prepared = template;
+      String prepared = usable;
 
       for (String key : placeholders.keySet()) {
 
@@ -486,8 +493,42 @@ public final class Messages {
 
     } catch (RuntimeException exception) {
 
-      return Component.text(template);
+      // Mirror the inner fallback: a bad template degrades to plain text. Use the
+      // gradient-downgraded form so the fallback itself never reintroduces a gradient
+      // that the legacy serializer would mangle.
+      return Component.text(usable);
     }
+  }
+
+  /**
+   * Matches a MiniMessage gradient opening tag and captures its <em>end</em> colour:
+   * {@code <gradient:#0072ff>} (one stop) captures that stop, and
+   * {@code <gradient:#00c6ff:#0072ff>} (two stops) captures the second one.
+   */
+  private static final java.util.regex.Pattern GRADIENT_OPEN =
+      java.util.regex.Pattern.compile("<gradient:(?:#(?:[0-9a-fA-F]{6}):)?#([0-9a-fA-F]{6})>");
+
+  /**
+   * Rewrites gradient tags to a solid colour so the result survives the legacy string boundary.
+   *
+   * <p>A gradient component serialized to a legacy {@code §x}-string expands to a per-character
+   * hex run that clients display as garbage (e.g. the "QOc6ffFOOObdfe..." prefix the user saw).
+   * Replacing the open tag with a solid {@code <color:#RRGGBB>} of the gradient's end colour
+   * degrades gracefully: on cores that understand legacy hex it still shows the end colour of
+   * the gradient; on Spigot it degrades to the nearest legacy 16-colour entry instead of a
+   * multi-hex run. Templates without gradient tags are returned unchanged, and the rewrite is
+   * idempotent, so it is safe to run before the static component caches.
+   */
+  static String downgradeGradients(String template) {
+
+    if (template == null || template.indexOf("<gradient") < 0) {
+
+      return template;
+    }
+
+    String opened = GRADIENT_OPEN.matcher(template).replaceAll("<color:#$1>");
+
+    return opened.replace("</gradient>", "</color>");
   }
 
   /** Converts a rendered component to the legacy string the Bukkit boundary consumes. */

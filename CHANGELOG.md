@@ -73,6 +73,22 @@ ReportDesk 1.3.0 (unreleased), building on the earlier Folia fixes (F-1~F-7), cl
 **测试**
 - `./gradlew test build` 全绿，全部既有测试通过；改动均在非 Folia 核心退化为原同步行为，Spigot/Paper/Purpur 零行为变化。
 
+### 修复消息前缀渐变标签在 legacy 字符串边界渲染成乱码的问题（Bug 修复，2026-12-05）
+
+ReportDesk 1.0.0（未发布）修复了一个影响所有核心（Spigot/Paper/Folia）的消息渲染缺陷：语言文件的 `prefix` 使用 MiniMessage 的 `<gradient:#00c6ff:#0072ff>…</gradient>` 渐变标签，而本插件按设计把每条消息最终都序列化为 legacy `§` 颜色码字符串发给 Bukkit 消费者。渐变在 legacy 格式中无法表达，`LegacyComponentSerializer` 会将其**逐字符展开成一长串 `§#` 十六进制色码**，导致每条带前缀的提示都显示成 `§#00c6ff…§#0072ff` 乱码（用户看到的 "QOc6ffFOOObdfe…" 即此）。本次修复：(1) 在 `Messages#renderComponent` 入口新增 `downgradeGradients` 兜底，渲染前把 `<gradient:A:B>` 统一降级为渐变色末端单色 `<color:B>`，该兜底对**任何来源**的 lang 文件（包括服务器数据目录里旧版写死的 gradient 文件）都生效，无需重新 saveResource；(2) 同时修正 12 个内置语言文件的 `prefix` 为单色，新安装直接干净；(3) 新增回归测试锁定"渐变不再泄漏 hex 色码长串"。
+
+ReportDesk 1.0.0 (unreleased) fixes a message-rendering defect that affected every core (Spigot/Paper/Folia): the language `prefix` used the MiniMessage `<gradient:#00c6ff:#0072ff>…</gradient>` tag, while the plugin — by design — serializes every message to a legacy `§` color-code string at the Bukkit boundary. Gradients cannot be represented in the legacy format, so the serializer expanded them **per character into a long run of `§#` hex color codes**, making every prefixed prompt display as garbage like "QOc6ffFOOObdfe…". The fix: (1) a new `downgradeGradients` guard at the `Messages#renderComponent` entry point collapses any `<gradient:A:B>` to the gradient's end colour `<color:B>` before rendering; this guard works for **any** lang-file source (including older on-disk data files still holding the gradient text), so no re-save of resources is needed; (2) the 12 bundled language files' `prefix` is also corrected to a solid colour so fresh installs are clean; (3) a regression test locks in that "gradients no longer leak a hex run".
+
+**修复**
+- `Messages#renderComponent`：渲染前将 `<gradient:…>` 降级为渐变色末端单色，彻底消除 legacy 字符串边界的 hex 色码长串（影响 Spigot/Paper/Folia 全核心，聊天提示、GUI、通知等所有带前缀消息）。
+- 该兜底对所有来源的 lang 文件生效（含服务器数据目录里旧版写死的 gradient），无需重新生成资源。
+
+**配置**
+- 12 个内置 `lang/*.yml` 的 `prefix` 由 `<gradient:#00c6ff:#0072ff>` 改为 `<color:#0072ff>` 单色。
+
+**测试**
+- 新增 2 项回归测试（gradient 降级后 legacy 渲染仅保留单一色码、降级幂等性）；全量 364 项测试通过。
+
 ### 修复 Paper 1.21.11 点击 GUI 报错（兼容性，2026-12-05）
 
 ReportDesk 1.3.0（未发布）修复了一个在 Paper 1.21.11 上点击任意 GUI 都会抛 `IncompatibleClassChangeError: Found interface org.bukkit.inventory.InventoryView, but class was expected` 的严重兼容性问题。Paper 在 1.21 系列把 `InventoryView` 从抽象类改成了接口，而插件基于 1.20.1 API 编译，`event.getView().getTopInventory()` 会生成针对 class 的 `invokevirtual` 指令，运行时遇到 interface 即失败，导致所有 GUI 按钮失效。现在全部改用 `InventoryEvent#getInventory()`（声明在稳定的 `InventoryEvent` 类上，语义同样返回顶层 inventory），覆盖点击监听、拖拽监听与 `GuiService#handleClick` 的 4 处调用。

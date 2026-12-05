@@ -175,6 +175,62 @@ config:
   }
 
   @Test
+  void gradientPrefixSurvivesTheLegacyBoundaryWithoutHexRuns() {
+
+    // This is exactly the bundled prefix shape: a MiniMessage gradient that, when serialized
+    // to a legacy §-string, would otherwise expand into a per-character §x-hex run that clients
+    // display as garbage ("QOc6ffFOOObdfe..."). The downgrade must collapse it to a solid colour.
+    Messages messages =
+        Messages.fromMap(
+            Map.of(
+                "prefix",
+                "<gradient:#00c6ff:#0072ff><bold>ReportDesk</bold></gradient> <dark_gray>»</dark_gray> ",
+                "body", "<white>hello</white>"),
+            "en_US");
+
+    String prefixed = messages.prefixed("body", Map.of());
+
+    // A gradient used to expand into a per-character §-hex run
+    // ("§#00c6ff§#00b8f6§#0072ff..." or legacy "§x00c6ff..."). After the
+    // downgrade, at most one hex colour code (the gradient's end stop) may remain.
+    // The modern Adventure legacy format uses "§#" not "§x".
+    int hexRuns = 0;
+    for (int from = 0; ; ) {
+      int p1 = prefixed.indexOf("§#", from);
+      int p2 = prefixed.indexOf("§x", from);
+      int next = p1 >= 0 ? p1 : p2;
+      if (p2 >= 0 && p2 < next) next = p2;
+      if (next < 0) break;
+      hexRuns++;
+      from = next + 2;
+    }
+    assertEquals(
+        1,
+        hexRuns,
+        "expected exactly one solid colour, got " + hexRuns + " hex runs: " + prefixed);
+    assertTrue(
+        prefixed.contains("0072ff"), "expected the gradient end colour, got: " + prefixed);
+    // The message body text is intact.
+    assertTrue(Messages.stripColors(prefixed).contains("ReportDesk"));
+    assertTrue(Messages.stripColors(prefixed).contains("hello"));
+  }
+
+  @Test
+  void gradientDowngradeIsIdempotentAndPreservesNonGradientText() {
+
+    assertEquals(
+        "<color:#0072ff><bold>ReportDesk</bold></color>",
+        Messages.downgradeGradients(
+            "<gradient:#00c6ff:#0072ff><bold>ReportDesk</bold></gradient>"));
+
+    assertEquals(
+        "<gray>plain</gray>",
+        Messages.downgradeGradients("<gray>plain</gray>"));
+
+    assertEquals(null, Messages.downgradeGradients(null));
+  }
+
+  @Test
   void bundledLanguageFilesContainEveryMessageKey() throws Exception {
 
     List<String> keys = messageKeys();

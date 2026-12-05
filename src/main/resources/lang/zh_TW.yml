@@ -2,7 +2,7 @@
 # MiniMessage syntax: https://docs.advntr.dev/minimessage/format.html
 # Placeholders use %name% and are inserted as unparsed text (safe against tag injection).
 
-prefix: '<gradient:#00c6ff:#0072ff><bold>ReportDesk</bold></gradient> <dark_gray>»</dark_gray> '
+prefix: '<color:#0072ff><bold>ReportDesk</bold></color> <dark_gray>»</dark_gray> '
 
 general:
   no-permission: '<red>你沒有權限執行此操作。'
