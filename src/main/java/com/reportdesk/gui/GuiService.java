@@ -124,14 +124,18 @@ public final class GuiService {
   };
 
   /**
-   * Two-tone menu frame. The outer perimeter (first/last row and column) carries the brand
-   * accent in light blue so every panel reads as one cohesive bordered card; the interior
-   * background stays a soft light gray. This replaces the old uniform dark-gray glass, which
-   * made each menu look like a flat sea of identical panes.
+   * Three-tier menu frame. The four outer corners carry a crisp bright accent that bevels the
+   * card edge; the outer perimeter (first/last row and column) carries the brand accent in light
+   * blue so every panel reads as one cohesive bordered card; the interior background stays a
+   * soft light gray. This replaces the old uniform dark-gray glass, which made each menu look
+   * like a flat sea of identical panes.
    */
   private static final Material FRAME_BORDER_GLASS = Material.LIGHT_BLUE_STAINED_GLASS_PANE;
 
   private static final Material FRAME_PANEL_GLASS = Material.LIGHT_GRAY_STAINED_GLASS_PANE;
+
+  /** Crisp four-corner accent: the brightest tier of the frame, beveling the card edge. */
+  private static final Material FRAME_CORNER_GLASS = Material.WHITE_STAINED_GLASS_PANE;
 
   private static final int FILTER_STATUS_START = 10;
 
@@ -234,6 +238,9 @@ public final class GuiService {
 
   /** Resolved interior background material (defaults to a soft light gray). */
   private Material framePanelMaterial = FRAME_PANEL_GLASS;
+
+  /** Resolved four-corner accent material (defaults to a crisp white bevel). */
+  private Material frameCornerMaterial = FRAME_CORNER_GLASS;
 
   public GuiService(ReportDeskPlugin plugin) {
 
@@ -4910,13 +4917,27 @@ public final class GuiService {
         continue;
       }
 
-      // Perimeter slots take the brand accent so the whole panel reads as one
-      // bordered card; the interior background stays a soft neutral so the
-      // content items stand out instead of sinking into a sea of one colour.
+      // Three tiers, most-specific first: the four outer corners take the crisp bevel accent,
+      // the rest of the perimeter takes the brand light-blue border so the whole panel reads
+      // as one bordered card, and the interior background stays a soft neutral so the content
+      // items stand out instead of sinking into a sea of one colour.
 
-      inventory.setItem(
-          slot, item(isFrameBorder(slot) ? frameBorderMaterial : framePanelMaterial, " ", List.of()));
+      Material material =
+          isFrameCorner(slot)
+              ? frameCornerMaterial
+              : (isFrameBorder(slot) ? frameBorderMaterial : framePanelMaterial);
+
+      inventory.setItem(slot, item(material, " ", List.of()));
     }
+  }
+
+  /**
+   * The four outer corners of the 54-slot chest (slots 0, 8, 45 and 53) form the crisp bevel
+   * accent. Checked before {@link #isFrameBorder} so a corner never falls through to the border.
+   */
+  static boolean isFrameCorner(int slot) {
+
+    return slot == 0 || slot == 8 || slot == SIZE - 9 || slot == SIZE - 1;
   }
 
   /**
@@ -4977,13 +4998,19 @@ public final class GuiService {
 
     Material panel = safeMaterial(config.gui().framePanelMaterial(), FRAME_PANEL_GLASS);
 
+    Material corner = safeMaterial(config.gui().frameCornerMaterial(), FRAME_CORNER_GLASS);
+
     warnOnInvalidFrameMaterial("border", config.gui().frameBorderMaterial(), border);
 
     warnOnInvalidFrameMaterial("panel", config.gui().framePanelMaterial(), panel);
 
+    warnOnInvalidFrameMaterial("corner", config.gui().frameCornerMaterial(), corner);
+
     this.frameBorderMaterial = border;
 
     this.framePanelMaterial = panel;
+
+    this.frameCornerMaterial = corner;
   }
 
   /**
@@ -4999,6 +5026,15 @@ public final class GuiService {
 
     if (safeMaterial(configured, null) == null) {
 
+      Material fallback =
+          switch (part) {
+            case "border" -> FRAME_BORDER_GLASS;
+
+            case "corner" -> FRAME_CORNER_GLASS;
+
+            default -> FRAME_PANEL_GLASS;
+          };
+
       plugin
           .getLogger()
           .warning(
@@ -5007,7 +5043,7 @@ public final class GuiService {
                   + "-material '"
                   + configured
                   + "' is not a valid material; falling back to the built-in "
-                  + (part.equals("border") ? FRAME_BORDER_GLASS : FRAME_PANEL_GLASS));
+                  + fallback);
     }
   }
 

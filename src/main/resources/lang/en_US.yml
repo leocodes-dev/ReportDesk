@@ -824,6 +824,7 @@ Detect Java Client Language
         close-on-action: 'Close GUI on Action'
         frame-border-material: 'Frame Border Material'
         frame-panel-material: 'Panel Background Material'
+        frame-corner-material: 'Corner Accent Material'
         sounds:
           enabled: 'Enable GUI Sounds'
           click: 'Click Sound'
@@ -1007,6 +1008,7 @@ Probe Java clients for their system region language (best-effort).
         close-on-action: 'Close the current menu automatically after performing an action.'
         frame-border-material: 'Glass material name for the outer menu frame, echoing the brand accent to form a card border.'
         frame-panel-material: 'Material name for the interior background outside the content area, giving the frame a two-tone look.'
+        frame-corner-material: 'Material name for the crisp corner bevel, the brightest tier of the frame that makes the card edges look refined.'
         sounds:
           enabled: 'Play sounds when GUI buttons are clicked.'
           click: 'Sound played when a button is clicked.'

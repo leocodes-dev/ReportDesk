@@ -143,6 +143,7 @@ public final class ConfigKeys {
               "gui.admin.confirm-destructive", config -> config.gui().admin().confirmDestructive()),
           string("gui.frame-border-material", config -> config.gui().frameBorderMaterial()),
           string("gui.frame-panel-material", config -> config.gui().framePanelMaterial()),
+          string("gui.frame-corner-material", config -> config.gui().frameCornerMaterial()),
           bool("notifications.staff.enabled", config -> config.notifications().staffEnabled()),
           string(
               "notifications.staff.permission", config -> config.notifications().staffPermission()),

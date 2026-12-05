@@ -13,22 +13,22 @@
 
 ### GUI 面板视觉升级（双色卡片边框 + 可配置边框材质，2026-12-05）
 
-ReportDesk 1.3.0（未发布）对 GUI 面板做了视觉升级：把过去所有菜单统一的"整块深灰玻璃"填充位，改为**双色卡片边框**——外圈用与品牌色（ReportDesk 前缀的青蓝渐变）呼应的浅蓝玻璃，内容区之外的内部背景用柔和的浅灰玻璃，让每个面板读起来像一个带边框的卡片，内容物品不再沉进一片同色玻璃里。边框与内部背景材质均可通过 `config.yml` 配置，非法材质名在启动时告警并安全回退到内置默认。
+ReportDesk 1.3.0（未发布）对 GUI 面板做了视觉升级：把过去所有菜单统一的"整块深灰玻璃"填充位，改为**三层卡片边框**——四个外角用白色高光玻璃斜切倒角（最亮层，让卡片四角更精致），外圈用与品牌色（ReportDesk 前缀的青蓝渐变）呼应的浅蓝玻璃，内容区之外的内部背景用柔和的浅灰玻璃，让每个面板读起来像一个带高光边框的卡片，内容物品不再沉进一片同色玻璃里。边框、内部背景与四角高光材质均可通过 `config.yml` 配置，非法材质名在启动时告警并安全回退到内置默认。
 
-ReportDesk 1.3.0 (unreleased) upgrades the GUI panel visuals: the previously uniform dark-gray glass filler across every menu is replaced with a **two-tone card frame** — an outer perimeter in light blue that echoes the brand cyan-blue prefix gradient, and a soft light-gray interior background outside the content area — so each panel reads as one bordered card and content items no longer sink into a sea of one color. Both the border and interior materials are configurable in `config.yml`, and an invalid material name warns at startup and safely falls back to the built-in defaults.
+ReportDesk 1.3.0 (unreleased) upgrades the GUI panel visuals: the previously uniform dark-gray glass filler across every menu is replaced with a **three-tier card frame** — the four outer corners in a crisp white-glass bevel (the brightest tier, refining the card edges), an outer perimeter in light blue that echoes the brand cyan-blue prefix gradient, and a soft light-gray interior background outside the content area — so each panel reads as one bordered card with a beveled edge and content items no longer sink into a sea of one color. The border, interior and corner-bevel materials are all configurable in `config.yml`, and an invalid material name warns at startup and safely falls back to the built-in defaults.
 
 **新增**
-- 双色菜单边框：`GuiService#fill` 现按 54 格箱子的外圈（首行、末行、每行首/末列）填充品牌浅蓝玻璃，内部背景填充浅灰玻璃，取代旧的统一 `GRAY_STAINED_GLASS_PANE`。
-- 两个可配置外观项：`gui.frame-border-material`（默认 `LIGHT_BLUE_STAINED_GLASS_PANE`）、`gui.frame-panel-material`（默认 `LIGHT_GRAY_STAINED_GLASS_PANE`），随 `config.yml` 默认值与非法值回退提供；reload 后新值即时生效，无需重启。
+- 三层卡片边框：`GuiService#fill` 现按 54 格箱子分三层填充——四个外角用**白色高光玻璃**做斜切倒角（最亮层，让卡片四角像被高光斜切、整体更精致），外圈（首行、末行、每行首/末列）填充品牌浅蓝玻璃，内容区之外的内部背景填充浅灰玻璃，取代旧的统一 `GRAY_STAINED_GLASS_PANE`。
+- 三个可配置外观项：`gui.frame-border-material`（默认 `LIGHT_BLUE_STAINED_GLASS_PANE`）、`gui.frame-panel-material`（默认 `LIGHT_GRAY_STAINED_GLASS_PANE`）、`gui.frame-corner-material`（默认 `WHITE_STAINED_GLASS_PANE`），均随 `config.yml` 默认值与非法值回退提供；reload 后新值即时生效，无需重启。
 
 **优化**
-- 抽出两个纯函数便于单测与复用：`GuiService#isFrameBorder(slot)`（判定外圈槽位）与 `GuiService#safeMaterial(name, fallback)`（材质名解析，非法/空安全回退），`fill` 按当前配置解析并缓存两个边框材质。
+- 抽出三个纯函数便于单测与复用：`GuiService#isFrameCorner(slot)`（判定四个外角）、`GuiService#isFrameBorder(slot)`（判定外圈）与 `GuiService#safeMaterial(name, fallback)`（材质名解析，非法/空安全回退）；`fill` 按「角 → 边 → 内部」三层最特化优先取材质，并按当前配置解析、缓存三个边框材质。
 
 **测试**
-- 新增 `GuiServiceFrameTest`（6 项）：覆盖 54 格首/末行与中间行首末列的外圈判定、内部槽位判定、材质名解析与空白/非法名回退。全量 `./gradlew test build` 通过（325 项）。
+- 新增 `GuiServiceFrameTest`（8 项）：覆盖 54 格首/末行与中间行首末列的外圈判定、内部槽位判定、四个外角的高光判定（含「角必为边、边未必为角」的层级关系），以及材质名解析与空白/非法名回退。全量 `./gradlew test build` 通过（327 项）。
 
 **配置**
-- `config.yml` 的 `gui:` 段新增 `frame-border-material` 与 `frame-panel-material` 两项并附中文注释；`zh_CN`/`en_US` 补全对应的 config-label 与 config-desc。
+- `config.yml` 的 `gui:` 段新增 `frame-border-material`、`frame-panel-material`、`frame-corner-material` 三项并附中文注释；`zh_CN`/`en_US` 补全对应的 config-label 与 config-desc。
 
 ### Leaves 服务端核心支持（新增，2026-12-05）
 

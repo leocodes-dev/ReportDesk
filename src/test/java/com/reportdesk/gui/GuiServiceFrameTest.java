@@ -79,6 +79,42 @@ class GuiServiceFrameTest {
   }
 
   @Test
+  void onlyTheFourOuterCornersAreCornerAccent() {
+
+    assertTrue(GuiService.isFrameCorner(0));
+
+    assertTrue(GuiService.isFrameCorner(8));
+
+    assertTrue(GuiService.isFrameCorner(45));
+
+    assertTrue(GuiService.isFrameCorner(53));
+
+    // A perimeter slot that is not a corner is border, not corner.
+    assertFalse(GuiService.isFrameCorner(4));
+
+    assertFalse(GuiService.isFrameCorner(9));
+
+    assertFalse(GuiService.isFrameCorner(50));
+
+    // Interior slots are neither corner nor border.
+    assertFalse(GuiService.isFrameCorner(22));
+
+    assertFalse(GuiService.isFrameBorder(22));
+  }
+
+  @Test
+  void cornersAreAlwaysBorderButNotEveryBorderIsACorner() {
+
+    // The corner accent is the most-specific tier; a corner is also a border slot.
+    for (int slot : new int[] {0, 8, 45, 53}) {
+
+      assertTrue(GuiService.isFrameCorner(slot), "slot " + slot + " is a corner");
+
+      assertTrue(GuiService.isFrameBorder(slot), "slot " + slot + " is also a border");
+    }
+  }
+
+  @Test
   void validMaterialNamesResolve() {
 
     assertEquals(

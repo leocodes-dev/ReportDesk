@@ -217,6 +217,9 @@ gui:
   # 内部背景（内容区之外的填充位）材质名。默认浅灰玻璃，与边框形成双色
   # 层次，避免旧版整块深灰玻璃的"一片灰"观感。
   frame-panel-material: 'LIGHT_GRAY_STAINED_GLASS_PANE'
+  # 四个外角（斜切/倒角）用的材质名。默认白色玻璃，作为最亮的一层，
+  # 让卡片四角像被高光斜切，整体更精致。填无效材质名会在启动时告警并回退。
+  frame-corner-material: 'WHITE_STAINED_GLASS_PANE'
   sounds:
     enabled: true
     click: 'ui.button.click'

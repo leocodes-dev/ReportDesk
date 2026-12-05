@@ -282,7 +282,8 @@ public record PluginConfig(
       String soundError,
       Admin admin,
       String frameBorderMaterial,
-      String framePanelMaterial) {}
+      String framePanelMaterial,
+      String frameCornerMaterial) {}
 
   /**
    * Admin management menu settings. The menu itself reuses the regular GUI

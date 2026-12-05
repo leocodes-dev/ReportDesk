@@ -263,7 +263,8 @@ public final class ConfigLoader {
             string(guiSounds, "error", "entity.villager.no"),
             adminGuiSettings,
             string(gui, "frame-border-material", "LIGHT_BLUE_STAINED_GLASS_PANE"),
-            string(gui, "frame-panel-material", "LIGHT_GRAY_STAINED_GLASS_PANE"));
+            string(gui, "frame-panel-material", "LIGHT_GRAY_STAINED_GLASS_PANE"),
+            string(gui, "frame-corner-material", "WHITE_STAINED_GLASS_PANE"));
 
     String webhookUrl = string(webhook, "url", "");
 
