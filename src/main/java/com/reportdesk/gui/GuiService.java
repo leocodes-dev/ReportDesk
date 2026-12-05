@@ -89,6 +89,9 @@ public final class GuiService {
 
   private static final int NEXT_SLOT = 53;
 
+  /** Page counter in the bottom bar, between the arrows and the back button. */
+  private static final int PAGE_SLOT = 46;
+
   /** Row above the navigation bar, used for menu-specific action buttons. */
   private static final int ACTION_LEFT_SLOT = 38;
 
@@ -96,8 +99,43 @@ public final class GuiService {
 
   private static final int ACTION_RIGHT_SLOT = 42;
 
-  /** Reply shortcut on the report detail page. */
-  private static final int REPLIES_SLOT = 42;
+  /**
+   * Report detail layout. Renderers and click handlers both use these constants so moving a card
+   * can never silently move its action. The four rows read top to bottom as identity, content,
+   * primary actions and secondary actions.
+   */
+  static final int DETAIL_PRIORITY_SLOT = 10;
+
+  static final int DETAIL_STATUS_SLOT = 12;
+
+  static final int DETAIL_TARGET_SLOT = 14;
+
+  static final int DETAIL_CLOSE_NOTE_SLOT = 16;
+
+  static final int DETAIL_REPORT_SLOT = 19;
+
+  static final int DETAIL_EVIDENCE_SLOT = 21;
+
+  static final int DETAIL_NOTES_SLOT = 23;
+
+  static final int DETAIL_CHAT_SLOT = 25;
+
+  static final int DETAIL_CLAIM_SLOT = 28;
+
+  static final int DETAIL_RELEASE_SLOT = 29;
+
+  static final int DETAIL_TELEPORT_SLOT = 30;
+
+  static final int DETAIL_VERDICT_SLOT = 32;
+
+  static final int DETAIL_REOPEN_SLOT = 34;
+
+  static final int DETAIL_NEXT_SLOT = 37;
+
+  /** Reply shortcut, on the secondary action row rather than beside the report content. */
+  static final int REPLIES_SLOT = 39;
+
+  static final int DETAIL_DELETE_SLOT = 41;
 
   private static final int EMPTY_SLOT = 22;
 
@@ -127,6 +165,37 @@ public final class GuiService {
     28, 29, 30, 31, 32, 33, 34,
     37, 38, 39, 40, 41, 42, 43
   };
+
+  /**
+   * Dedicated toolbar row for the main queue screen. Keeping these controls inside the card
+   * instead of on the frame makes the border read as one continuous shape and gives every tool a
+   * predictable position.
+   */
+  static final int TOOLBAR_FILTER_SLOT = 10;
+
+  static final int TOOLBAR_OVERDUE_SLOT = 11;
+
+  static final int TOOLBAR_STATS_SLOT = 12;
+
+  static final int TOOLBAR_SEARCH_SLOT = 14;
+
+  static final int TOOLBAR_NEXT_SLOT = 16;
+
+  /** Three-row content area used when row 1 is reserved for the toolbar. */
+  private static final int[] CONTENT_GRID = {
+    19, 20, 21, 22, 23, 24, 25,
+    28, 29, 30, 31, 32, 33, 34,
+    37, 38, 39, 40, 41, 42, 43
+  };
+
+  static int contentSlot(int index) {
+    return CONTENT_GRID[Math.max(0, Math.min(index, CONTENT_GRID.length - 1))];
+  }
+
+  /** Capacity of the three-row content area below the queue toolbar. */
+  static int contentCapacity() {
+    return CONTENT_GRID.length;
+  }
 
   /**
    * Three-tier menu frame. The four outer corners carry a crisp bright accent that bevels the
@@ -1012,7 +1081,8 @@ public final class GuiService {
       return;
     }
 
-    int pageSize = Math.min(plugin.config().reports().guiPageSize(), listCapacity());
+    int pageSize =
+        Math.min(plugin.config().reports().guiPageSize(), actionReservedListCapacity());
 
     Page<Report> page = plugin.repository().page(state.filter, state.page, pageSize);
 
@@ -1060,7 +1130,7 @@ public final class GuiService {
     Map<String, String> filterPlaceholders = Map.of("status", filterLabel);
 
     inventory.setItem(
-        TOP_LEFT_SLOT,
+        TOOLBAR_FILTER_SLOT,
         item(
             Material.HOPPER,
             plugin.messages().component(MessageKeys.GUI_FILTER_NAME, filterPlaceholders),
@@ -1075,7 +1145,7 @@ public final class GuiService {
                     : MessageKeys.GENERAL_DISABLED);
 
     inventory.setItem(
-        OVERDUE_BADGE_SLOT,
+        TOOLBAR_OVERDUE_SLOT,
         item(
             Material.CLOCK,
             plugin
@@ -1086,7 +1156,7 @@ public final class GuiService {
                 .components(MessageKeys.GUI_FILTER_OVERDUE_LORE, Map.of("state", overdueState))));
 
     inventory.setItem(
-        TOP_MIDDLE_SLOT,
+        TOOLBAR_STATS_SLOT,
         item(
             Material.BOOK,
             plugin.messages().component(MessageKeys.GUI_STATS_NAME),
@@ -1102,14 +1172,14 @@ public final class GuiService {
                             String.valueOf(stats.total() - stats.open() - stats.claimed())))));
 
     inventory.setItem(
-        TOP_RIGHT_SLOT,
+        TOOLBAR_SEARCH_SLOT,
         item(
             Material.COMPASS,
             plugin.messages().component(MessageKeys.GUI_SEARCH_NAME),
             plugin.messages().components(MessageKeys.GUI_SEARCH_LORE)));
 
     inventory.setItem(
-        TOP_FAR_SLOT,
+        TOOLBAR_NEXT_SLOT,
         item(
             Material.SPECTRAL_ARROW,
             plugin.messages().component(MessageKeys.ADMIN_GUI_QUICK_NEXT_NAME),
@@ -1126,7 +1196,7 @@ public final class GuiService {
         break;
       }
 
-      int slot = listSlot(index);
+      int slot = contentSlot(index);
 
       holder.putReportId(slot, report.id());
 
@@ -1487,14 +1557,14 @@ public final class GuiService {
     }
 
     inventory.setItem(
-        18,
+        DETAIL_PRIORITY_SLOT,
         item(
             priorityMaterial,
             plugin.messages().component(NotificationService.priorityKey(report.priority())),
             priorityLore));
 
     inventory.setItem(
-        20,
+        DETAIL_STATUS_SLOT,
         item(
             statusMaterial(report.status()),
             plugin.messages().component(MessageKeys.GUI_DETAIL_INFO_NAME, placeholders),
@@ -1534,7 +1604,7 @@ public final class GuiService {
                                     "total", placeholders.get("targetTotal"))))));
 
     inventory.setItem(
-        22,
+        DETAIL_TARGET_SLOT,
         item(
             Material.PLAYER_HEAD,
             plugin
@@ -1544,7 +1614,7 @@ public final class GuiService {
             targetLore));
 
     inventory.setItem(
-        10,
+        DETAIL_REPORT_SLOT,
         item(
             Material.WRITABLE_BOOK,
             plugin.messages().component(MessageKeys.GUI_DETAIL_DETAIL_NAME),
@@ -1559,7 +1629,7 @@ public final class GuiService {
                             : report.detail()))));
 
     inventory.setItem(
-        12,
+        DETAIL_EVIDENCE_SLOT,
         item(
             Material.SPYGLASS,
             plugin.messages().component(MessageKeys.GUI_DETAIL_EVIDENCE_NAME),
@@ -1577,7 +1647,7 @@ public final class GuiService {
                                     : MessageKeys.GENERAL_DISABLED)))));
 
     inventory.setItem(
-        14,
+        DETAIL_NOTES_SLOT,
         item(
             Material.PAPER,
             plugin.messages().component(MessageKeys.GUI_DETAIL_NOTES_NAME),
@@ -1588,7 +1658,7 @@ public final class GuiService {
                     Map.of("count", String.valueOf(report.notes().size())))));
 
     inventory.setItem(
-        16,
+        DETAIL_CLOSE_NOTE_SLOT,
         item(
             Material.NAME_TAG,
             plugin.messages().component(MessageKeys.GUI_DETAIL_CLOSE_NOTE_NAME),
@@ -1605,7 +1675,7 @@ public final class GuiService {
     if (!report.chatSelections().isEmpty()) {
 
       inventory.setItem(
-          24,
+          DETAIL_CHAT_SLOT,
           item(
               Material.WRITTEN_BOOK,
               plugin
@@ -1621,7 +1691,7 @@ public final class GuiService {
     }
 
     inventory.setItem(
-        28,
+        DETAIL_CLAIM_SLOT,
         actionItem(
             "claim",
             Material.LIME_DYE,
@@ -1632,7 +1702,7 @@ public final class GuiService {
             Accent.PRIMARY));
 
     inventory.setItem(
-        29,
+        DETAIL_RELEASE_SLOT,
         actionItem(
             "release",
             Material.GRAY_DYE,
@@ -1643,7 +1713,7 @@ public final class GuiService {
             Accent.NONE));
 
     inventory.setItem(
-        30,
+        DETAIL_TELEPORT_SLOT,
         actionItem(
             "teleport",
             Material.ENDER_PEARL,
@@ -1654,7 +1724,7 @@ public final class GuiService {
             Accent.NONE));
 
     inventory.setItem(
-        32,
+        DETAIL_VERDICT_SLOT,
         actionItem(
             "close",
             Material.REDSTONE,
@@ -1665,7 +1735,7 @@ public final class GuiService {
             Accent.PRIMARY));
 
     inventory.setItem(
-        34,
+        DETAIL_REOPEN_SLOT,
         actionItem(
             "reopen",
             Material.GREEN_DYE,
@@ -1676,7 +1746,7 @@ public final class GuiService {
             Accent.NONE));
 
     inventory.setItem(
-        36,
+        DETAIL_NEXT_SLOT,
         actionItem(
             "next",
             Material.SPECTRAL_ARROW,
@@ -1688,7 +1758,7 @@ public final class GuiService {
             placeholders));
 
     inventory.setItem(
-        40,
+        DETAIL_DELETE_SLOT,
         actionItem(
             "delete",
             Material.BARRIER,
@@ -3578,13 +3648,13 @@ public final class GuiService {
     switch (slot) {
       case CLOSE_SLOT -> player.closeInventory();
 
-      case TOP_LEFT_SLOT -> {
+      case TOOLBAR_FILTER_SLOT -> {
         play(player, plugin.config().gui().soundClick());
 
         openFilter(player, state.filter, state.page);
       }
 
-      case OVERDUE_BADGE_SLOT -> {
+      case TOOLBAR_OVERDUE_SLOT -> {
         play(player, plugin.config().gui().soundClick());
 
         state.filter = state.filter.withOverdueOnly(!state.filter.overdueOnly());
@@ -3594,9 +3664,9 @@ public final class GuiService {
         renderAdminList(player, state);
       }
 
-      case TOP_MIDDLE_SLOT -> showStats(player);
+      case TOOLBAR_STATS_SLOT -> showStats(player);
 
-      case TOP_RIGHT_SLOT -> {
+      case TOOLBAR_SEARCH_SLOT -> {
         player.closeInventory();
 
         plugin
@@ -3629,7 +3699,7 @@ public final class GuiService {
                 });
       }
 
-      case TOP_FAR_SLOT -> {
+      case TOOLBAR_NEXT_SLOT -> {
         play(player, plugin.config().gui().soundClick());
 
         Report next =
@@ -3900,7 +3970,7 @@ public final class GuiService {
 
       case BACK_SLOT -> openAdminList(player);
 
-      case 28 -> {
+      case DETAIL_CLAIM_SLOT -> {
         if (!adminActionAllowed(player)) {
 
           return;
@@ -3913,7 +3983,7 @@ public final class GuiService {
         afterDetailAction(player, result);
       }
 
-      case 29 -> {
+      case DETAIL_RELEASE_SLOT -> {
         if (!adminActionAllowed(player)) {
 
           return;
@@ -3926,7 +3996,7 @@ public final class GuiService {
         afterDetailAction(player, result);
       }
 
-      case 30 -> {
+      case DETAIL_TELEPORT_SLOT -> {
         if (!requirePermission(player, "reportdesk.admin")) {
 
           return;
@@ -3957,7 +4027,7 @@ public final class GuiService {
         plugin.audit("TELEPORT", player, report, target.getName());
       }
 
-      case 32 -> {
+      case DETAIL_VERDICT_SLOT -> {
         if (!requirePermission(player, "reportdesk.admin.close")) {
 
           return;
@@ -3968,7 +4038,7 @@ public final class GuiService {
         openVerdict(player, report.id());
       }
 
-      case 34 -> {
+      case DETAIL_REOPEN_SLOT -> {
         if (!requirePermission(player, "reportdesk.admin.close")) {
 
           return;
@@ -3986,7 +4056,7 @@ public final class GuiService {
         afterDetailAction(player, result);
       }
 
-      case 40 -> {
+      case DETAIL_DELETE_SLOT -> {
         if (!requirePermission(player, "reportdesk.admin.delete")) {
 
           return;
@@ -3997,7 +4067,7 @@ public final class GuiService {
         openDelete(player, report.id());
       }
 
-      case 12 -> {
+      case DETAIL_EVIDENCE_SLOT -> {
         if (!requirePermission(player, "reportdesk.evidence")) {
 
           return;
@@ -4013,13 +4083,13 @@ public final class GuiService {
         loadEvidence(player, report);
       }
 
-      case 14 -> {
+      case DETAIL_NOTES_SLOT -> {
         play(player, plugin.config().gui().soundClick());
 
         openNotes(player, report.id(), 1);
       }
 
-      case 24 -> {
+      case DETAIL_CHAT_SLOT -> {
         if (!requirePermission(player, "reportdesk.evidence")) {
 
           return;
@@ -4035,7 +4105,7 @@ public final class GuiService {
         loadChatReview(player, report);
       }
 
-      case 36 -> {
+      case DETAIL_NEXT_SLOT -> {
         play(player, plugin.config().gui().soundClick());
 
         openNextOpenReport(player, report.id());
@@ -5203,11 +5273,9 @@ public final class GuiService {
   }
 
   /**
-   * Bottom-row page arrows: previous on slot 45, next on slot 53. The page
-   *
-   * <p>counter lives in the arrow lore so the middle of the bar stays free for
-   *
-   * <p>back/refresh/close.
+   * Bottom-row page arrows: previous on slot 45, next on slot 53. The current position is also
+   * shown as a dedicated paper counter on slot 46, so the player never has to hover an arrow to
+   * know where they are. The remaining slots stay free for back/refresh/close/hub.
    */
   void pageNavigation(Inventory inventory, int page, int totalPages) {
 
@@ -5236,6 +5304,15 @@ public final class GuiService {
 
       inventory.setItem(NEXT_SLOT, item(Material.ARROW, component(MessageKeys.GENERAL_NEXT), lore));
     }
+
+    // A dedicated page counter keeps the current position visible without forcing the player to
+    // hover an arrow, while the arrows themselves keep their original lore and behaviour.
+    inventory.setItem(
+        PAGE_SLOT,
+        item(
+            Material.PAPER,
+            plugin.messages().component(MessageKeys.GUI_PAGE_NAME, placeholders),
+            List.of()));
   }
 
   void closeButton(Inventory inventory) {

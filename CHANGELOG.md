@@ -62,6 +62,24 @@ ReportDesk 1.3.0 (unreleased) applies a usability pass across the main in-game G
 **测试**
 - 新增 `GuiServiceActionStateTest`（6 项），覆盖状态互斥、权限优先级、目标离线与无后续举报等分支；`./gradlew test build` 全绿，`MessagesTest` 的全键全语言校验通过。
 
+### 游戏内 GUI 版式重排（优化 / 体验，2026-12-05）
+
+ReportDesk 1.3.0（未发布）对游戏内举报管理面板做了一次真正的版式重排。举报队列把「筛选 / 超时 / 统计 / 搜索 / 下一个待处理」五个工具从外框移到卡片内部的专属工具栏行，举报卡片改为三行连续内容区，底部导航新增独立页码指示器，玩家无需悬停箭头即可知道当前页。举报详情面板从原先零散的槽位重排为「身份行 / 内容行 / 主操作行 / 次级操作行」四段：优先级、状态与目标卡片位于顶部，举报内容、证据、备注与聊天复核集中在第二行，主要审核动作排在第三行，回复与删除放在第四行。渲染与点击处理现在共用同一组命名槽位常量，并新增纯函数测试约束工具栏与内容区不重叠、详情槽位互不冲突且全部落在卡片内。
+
+ReportDesk 1.3.0 (unreleased) applies a structural layout pass to the in-game report management panels. The report queue moves its five tools (filter / overdue / stats / search / next open) from the outer frame into a dedicated toolbar row inside the card, gives report entries a continuous three-row content area, and adds a dedicated page counter to the bottom bar so the current position is visible without hovering an arrow. The report detail panel is regrouped into four rows — identity, content, primary actions and secondary actions: priority, status and target sit at the top, report content / evidence / notes / chat review are grouped in the second row, core moderation actions occupy the third row, and replies / delete move to the fourth. Rendering and click handling now share one set of named slot constants, and new pure-function tests assert that the toolbar never overlaps the content grid and that every detail slot is unique and inside the card.
+
+**优化**
+- 举报队列新增 `TOOLBAR_*` 工具栏槽位（10/11/12/14/16）与 `CONTENT_GRID` 三行内容区（19–43），工具集中在卡片顶部、举报条目连续排列。
+- 举报详情面板新增 `DETAIL_*` 命名槽位常量，按身份 / 内容 / 主操作 / 次级操作四行重排，渲染与点击同步使用常量，避免移动按钮时漏改点击分支。
+- `pageNavigation` 在槽位 46 增加独立页码物品，上一页 / 下一页箭头保留原有 lore。
+
+**修复**
+- 修复举报详情「下一个待处理」按钮原先位于槽位 36（边框列）的问题，改为槽位 37 的卡片内部按钮。
+
+**测试**
+- `GuiServiceFrameTest` 新增 3 项纯函数测试：工具栏与内容网格不重叠、详情槽位唯一且不落在边框上、详情四行顺序符合身份→内容→操作。
+- `./gradlew test build` 全绿，353 项测试全部通过，无失败、无错误、无跳过。
+
 ### 游戏内配置覆盖补全 + 配置键索引 O(1)（配置 / 性能，2026-12-05）
 
 ReportDesk 1.3.0（未发布）补全了「config.yml 可改项 vs 游戏内可改项」的两处遗漏，并把在线配置编辑器的键查找从线性扫描优化为 O(1)。经逐项核对 `PluginConfig` / `ConfigLoader` 的全部可配置项与 `ConfigKeys` 注册表，确认 `bedrock-forms.enabled`（基岩版表单总开关）与 `post-process.max-per-command`（结案后一键处罚 / 奖励的单条模板长度上限）此前只存在于 config.yml、无法在 `/reports config set` 或管理 GUI 里热改，本批次将其注册为可热切换键并补齐 12 语言 `config-label` / `config-desc`（其中 `bedrock-forms` 成为首个带本地化的新 section）。同时 `ConfigKeys` 在类加载时预建「路径 → 键」与「区段 → 键组」两张索引，`find` / `sections` / `inSection` 由每次 O(n) 全表扫描降为 O(1)，键对象与语义完全不变；四类「结构项」（举报分类、处罚 / 奖励命令列表、违禁词）维持既有设计仅文件可编辑，不变。
