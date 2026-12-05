@@ -2166,6 +2166,7 @@ public final class GuiService {
         .whenComplete(
             (loaded, throwable) ->
                 runSync(
+                    player,
                     () -> {
                       if (!player.isOnline()) {
 
@@ -2247,6 +2248,7 @@ public final class GuiService {
         .whenComplete(
             (loaded, throwable) ->
                 runSync(
+                    player,
                     () -> {
                       if (!player.isOnline()) {
 
@@ -4997,6 +4999,17 @@ public final class GuiService {
 
   void runSync(Runnable task) {
 
+    runSync(null, task);
+  }
+
+  /**
+   * Region-aware variant for tasks that act on a specific player (e.g. re-opening a GUI after an
+   * async evidence or config load). On Folia the task is routed to the player's owning region,
+   * because opening inventories off that region is a thread violation; on Spigot/Paper/Purpur
+   * (or when the player is null/offline) it degrades to the legacy main-thread scheduler.
+   */
+  void runSync(Player player, Runnable task) {
+
     if (!plugin.isEnabled()) {
 
       return;
@@ -5004,7 +5017,14 @@ public final class GuiService {
 
     try {
 
-      Bukkit.getScheduler().runTask(plugin, task);
+      if (player != null) {
+
+        plugin.taskScheduler().forEntity(player, task);
+
+      } else {
+
+        Bukkit.getScheduler().runTask(plugin, task);
+      }
 
     } catch (RuntimeException exception) {
 

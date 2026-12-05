@@ -112,60 +112,61 @@ public final class TaskScheduler {
   /**
    * Resolves the region-scheduler method that schedules a task on an entity's region. Matches
    * Folia's 3-argument {@code runTaskForEntity} (first arg is the owning {@code Plugin} or the
-   * {@code World}/{@code Region} the entity lives in; last arg is a {@link Runnable}). Falls back
-   * to a 2-argument form if a build exposes one.
+   * {@code World}/{@code Region} the entity lives in; last arg is a {@link Runnable}). Falls
+   * back to a 2-argument form if a build exposes one.
+   *
+   * <p><b>Overload selection:</b> Folia exposes both a {@code Runnable} and a {@code Callable}
+   * overload with the same arity. {@link Class#getMethods()} does not guarantee order, and our
+   * tasks are {@link Runnable}s, so a {@code Callable} overload picked first would fail every
+   * {@code invoke} with an argument-type mismatch and silently degrade the whole Folia path to
+   * the legacy scheduler. We therefore match the exact {@code Runnable} overload first and only
+   * fall back to the looser (Callable-accepting) match when no Runnable overload exists.
    */
-  private static Method findEntityTaskMethod(Object regionScheduler) {
+  static Method findEntityTaskMethod(Object regionScheduler) {
 
     Class<?> clazz = regionScheduler.getClass();
 
-    // Preferred: Folia RegionScheduler.runTaskForEntity(Plugin|World, Entity, Runnable)
-    for (Method method : clazz.getMethods()) {
+    // Strict pass: the task parameter is exactly Runnable (Folia's Runnable overloads).
+    Method strict = findEntityTaskMethod(clazz, true);
 
-      if (!method.getName().equals("runTaskForEntity") || method.getParameterCount() != 3) {
+    if (strict != null) {
 
-        continue;
-      }
-
-      Class<?> entityParam = method.getParameterTypes()[1];
-
-      Class<?> taskParam = method.getParameterTypes()[2];
-
-      boolean entityOk =
-          org.bukkit.entity.Entity.class.isAssignableFrom(entityParam) || entityParam == Object.class;
-
-      boolean taskOk =
-          Runnable.class.isAssignableFrom(taskParam)
-              || java.util.concurrent.Callable.class.isAssignableFrom(taskParam);
-
-      if (entityOk && taskOk) {
-
-        return method;
-      }
+      return strict;
     }
 
-    // Fallback: a 2-argument form taking an entity directly.
-    for (Method method : clazz.getMethods()) {
+    // Loose pass: accept Runnable- or Callable-accepting overloads (legacy/alternate builds).
+    return findEntityTaskMethod(clazz, false);
+  }
 
-      if (!method.getName().equals("runTaskForEntity") || method.getParameterCount() != 2) {
+  private static Method findEntityTaskMethod(Class<?> clazz, boolean strict) {
 
-        continue;
-      }
+    for (int arity = 3; arity >= 2; arity--) {
 
-      Class<?> first = method.getParameterTypes()[0];
+      for (Method method : clazz.getMethods()) {
 
-      Class<?> second = method.getParameterTypes()[1];
+        if (!method.getName().equals("runTaskForEntity") || method.getParameterCount() != arity) {
 
-      boolean firstOk =
-          org.bukkit.entity.Entity.class.isAssignableFrom(first) || first == Object.class;
+          continue;
+        }
 
-      boolean secondOk =
-          Runnable.class.isAssignableFrom(second)
-              || java.util.concurrent.Callable.class.isAssignableFrom(second);
+        Class<?> entityParam = method.getParameterTypes()[arity - 2];
 
-      if (firstOk && secondOk) {
+        Class<?> taskParam = method.getParameterTypes()[arity - 1];
 
-        return method;
+        boolean entityOk =
+            org.bukkit.entity.Entity.class.isAssignableFrom(entityParam)
+                || entityParam == Object.class;
+
+        boolean taskOk =
+            strict
+                ? taskParam == Runnable.class
+                : Runnable.class.isAssignableFrom(taskParam)
+                    || java.util.concurrent.Callable.class.isAssignableFrom(taskParam);
+
+        if (entityOk && taskOk) {
+
+          return method;
+        }
       }
     }
 
@@ -197,6 +198,15 @@ public final class TaskScheduler {
   /** Schedules a task bound to a specific entity (region-aware on Folia). */
   public void forEntity(org.bukkit.entity.Entity entity, Runnable task) {
 
+    // A disconnected/removed entity has no owning region; Folia would reject the schedule.
+    // The task's own isOnline() guard then short-circuits it on the global thread.
+    if (entity == null || !entity.isValid()) {
+
+      mainTask(task);
+
+      return;
+    }
+
     if (folia && entityTaskMethod != null && regionScheduler != null) {
 
       try {
@@ -225,7 +235,7 @@ public final class TaskScheduler {
    * form it is just {@code (entity, task)}. Returns null when the signature is unrecognized so the
    * caller degrades to the legacy scheduler.
    */
-  private Object[] buildRegionArgs(Method method, org.bukkit.entity.Entity entity, Runnable task) {
+  Object[] buildRegionArgs(Method method, org.bukkit.entity.Entity entity, Runnable task) {
 
     int count = method.getParameterCount();
 

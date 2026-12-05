@@ -1952,7 +1952,7 @@ public final class AdminGuiService {
         .readPageInfo(requested, auditGuiPageSize())
         .whenComplete(
             (result, throwable) ->
-                gui.runSync(
+                gui.runSync(player,
                     () -> {
                       if (!player.isOnline()) {
 
@@ -2129,7 +2129,7 @@ public final class AdminGuiService {
         .runOnce()
         .whenComplete(
             (result, throwable) ->
-                gui.runSync(
+                gui.runSync(player,
                     () -> {
                       if (!player.isOnline()) {
 
@@ -2184,7 +2184,7 @@ public final class AdminGuiService {
         .purgeOlderThan(days)
         .whenComplete(
             (result, throwable) ->
-                gui.runSync(
+                gui.runSync(player,
                     () -> {
                       if (!player.isOnline()) {
 
@@ -2229,7 +2229,7 @@ public final class AdminGuiService {
         .exportCsv(plugin.repository().all())
         .whenComplete(
             (path, throwable) ->
-                gui.runSync(
+                gui.runSync(player,
                     () -> {
                       if (!player.isOnline()) {
 
@@ -3196,7 +3196,7 @@ public final class AdminGuiService {
       boolean detail,
       String auditAction) {
 
-    gui.runSync(
+    gui.runSync(player,
         () -> {
           if (!player.isOnline()) {
 
@@ -3415,7 +3415,7 @@ public final class AdminGuiService {
             .sendTest()
             .whenComplete(
                 (sent, throwable) ->
-                    gui.runSync(
+                    gui.runSync(player,
                         () -> {
                           if (!player.isOnline()) {
 

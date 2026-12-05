@@ -1,0 +1,131 @@
+================================================================
+ReportDesk bug 审计报告（2026-12-05）
+目标：兼容 1.20+ 与 Paper / Spigot / Folia / Purpur 四大核心
+================================================================
+
+一、兼容性结论（审计结果）
+----------------------------------------------------------------
+1. 1.20+ 版本：满足
+   - 两个描述符（plugin.yml / paper-plugin.yml）api-version 均为 '1.20'，
+     1.20 及以上服务端均接受；构建以 spigot-api 1.20.1 为编译目标
+     （最低公分母，不会引入更高版本的专属 API），Java 17 字节码
+     兼容 1.20（JDK 17）与 1.20.5+（JDK 21）服务端。
+   - 无 Paper-only API 泄漏：聊天统一用经典 AsyncPlayerChatEvent
+     （Spigot/Paper/Folia 均触发）；GUI/消息统一走 legacy §-字符串
+     边界（Messages 层把 MiniMessage 渲染结果转成 § 码），
+     Spigot 上不需要服务端提供 Adventure。
+
+2. Spigot：满足
+   - 只读 plugin.yml（含 commands/permissions），命令经描述符注册；
+     权限/命令还有运行时补注册兜底。
+   - 内置并重定位（relocate）Adventure + Gson 到 com.reportdesk.libs，
+     与 Spigot 不冲突；PrimaryThread 反射面（Bukkit.isPrimaryThread，
+     spigot-api 1.20.1 自带）在 Spigot 上可用。
+
+3. Paper / Purpur：满足
+   - 两者读 paper-plugin.yml（Purpur 为 Paper 分支，FAQ 明确支持
+     Bukkit/Spigot/Paper 插件）。commands 字段在 paper-plugin.yml
+     中按 Paper 官方文档并不用于注册（Paper 走 Brigadier 或
+     CommandMap），故插件用 CommandRegistrar 的反射兜底：
+     Paper/Purpur 的 Server 接口公开 getCommandMap()，
+     首次反射即命中，注册 /report、/reports 及全部别名。
+   - 内置库 relocate 避免与 Paper 自带 Adventure 混淆。
+
+4. Folia：有 7 个 bug（下列 F-1 ~ F-7），修复前插件在 Folia 上
+   默认配置可加载，但多处“玩家 GUI / 目标实体快照 / 跨区操作”
+   会触发 Folia 的 region-thread 违规（GUI 打不开、线程告警）：
+
+----------------------------------------------------------------
+二、Folia bug 清单（按严重度排序）
+----------------------------------------------------------------
+[F-1][高] ChatInputListener：聊天输入回调走全局线程
+  位置：src/main/java/com/reportdesk/listener/ChatInputListener.java
+  现象：AsyncPlayerChatEvent 里用 Bukkit.getScheduler().runTask(plugin,
+        () -> chatInput().consume(player, text)) 回到主线程；
+        Folia 上 runTask = 全局线程。consume 的回调会
+        openPlayerSelect/openConfigList 等打开 Inventory，
+        违反 Folia “实体操作必须在所属 region 线程” 规则，
+        聊天输入的举报/检索/管理流程在 Folia 上失效。
+  修复：改用 plugin.taskScheduler().forPlayer(player.getUniqueId(), ...)，
+        Folia 路由到玩家 region，其它核心退化为原 runTask。
+
+[F-2][高] GuiService.runSync：异步读盘后重开 GUI 走全局线程
+  位置：src/main/java/com/reportdesk/gui/GuiService.java (runSync)
+        及 AdminGuiService 6 处调用（审计页/维护/清理/导出/配置结果/webhook 测试）
+  现象：whenComplete(存储执行器) -> gui.runSync(task) ->
+        Bukkit.getScheduler().runTask。Folia 上任务在全局线程执行，
+        其中 player.openInventory(...) 属 region 违规；证据页、
+        聊天记录审阅页、审计 GUI 等在 Folia 上打不开。
+  修复：新增 region 感知重载 runSync(Player, Runnable)：
+        player 非空时走 taskScheduler().forEntity(player, task)
+        （Folia 目标 region；Spigot/Paper 退化为全局 runTask），
+        8 处调用点全部迁移到该重载。
+
+[F-3][中] ReportService.finalizeNewReport：跨 region 读目标实体
+  位置：src/main/java/com/reportdesk/service/ReportService.java
+        (finalizeNewReport -> EvidenceService.capture)
+  现象：提交举报后若 evidence.enabled && capture-on-report（增强层），
+        capture(onlineTarget) 读目标玩家 getLocation()/getInventory()/
+        getHealth()/getPing() 等实体状态。调用方是举报人线程
+        （Folia 上 = 举报人 region，目标可能在别的 region）或
+        全局线程（AutoDetectService.submitSystem 路径），
+        属跨 region 实体访问，Folia 线程检查会告警/拦截。
+  修复：仅将“目标快照采集”一段在 Folia 上延迟到目标 region：
+        isFolia() && onlineTarget != null 时
+        taskScheduler().forEntity(onlineTarget, () -> capture +
+        附证据元 + saveEvidence + fireEvidenceCaptured)；
+        优先级/通知/垃圾举报处理等纯内存步骤保持同步不变，
+        Spigot/Paper 行为零变化。
+
+[F-4][中] TaskScheduler.findEntityTaskMethod：可能选中 Callable 重载
+  位置：src/main/java/com/reportdesk/util/TaskScheduler.java
+  现象：遍历 getMethods() 找 runTaskForEntity，Folia 同时存在
+        (Plugin, Entity, Runnable) 与 (Plugin, Entity, Callable) 两个 3 参重载；
+        getMethods() 顺序无保证，若先命中 Callable 重载，传入的
+        Runnable 参数类型不匹配 -> invoke 抛 IllegalArgumentException
+        -> 被 catch(Throwable) 吞掉 -> 全部 Folia 路由静默退化为
+        全局线程（F-1/F-2/F-3 的修复随之失效）。
+  修复：优先精确匹配 taskParam == Runnable.class 的重载，
+        找不到再回退原有宽松匹配；并把 findEntityTaskMethod /
+        buildRegionArgs 提升为包级静态 + 新增 TaskSchedulerTest 覆盖。
+
+[F-5][低] TaskScheduler.forEntity：离线实体无前置守卫
+  位置：src/main/java/com/reportdesk/util/TaskScheduler.java
+  现象：异步流程中玩家已下线时，Folia 的 runTaskForEntity 会抛异常
+        （无 region 归属），目前靠 catch 回退全局线程兜底；
+        前置判一下 entity.isValid() 可避免异常路径，
+        离线时直接走全局线程（任务内 isOnline 守卫会自然短路）。
+  修复：forEntity 进入 region 分支前先判 entity.isValid()。
+
+[F-6][中] /reports tp：跨 region 读目标位置 + 跨区传送
+  位置：src/main/java/com/reportdesk/command/ReportsCommand.java (teleport)
+  现象：player.teleport(target.getLocation()) 在管理员自己的
+        region 线程读取目标玩家位置（目标可能在别的 region），
+        且把跨区传送达给“非目标所属”线程执行，均违反
+        Folia region 归属规则。
+  修复：Folia 上两跳：先 forEntity(target) 读 location，
+        再 forEntity(player) 执行传送/消息/审计；
+        非 Folia 保持原同步直传不变。
+
+[F-7][中] NotificationService.playStaffSound：全局线程放音效
+  位置：src/main/java/com/reportdesk/service/NotificationService.java
+  现象：新举报通知默认开启音效（notifications.staff.sound-enabled: true，
+        默认音 block.note_block.pling）。playStaffSound 在 runSync
+        任务里对全体在线管理员 online.playSound(online.getLocation(), ...)：
+        实体操作 + 实体状态读取，Folia 上运行于全局线程 =
+        region 违规（默认配置下每次新举报都会触发）。
+  修复：Folia 上按玩家路由：taskScheduler().forPlayer(uuid, ...)
+        在该管理员 region 内放音；非 Folia 保持原同步行为。
+
+----------------------------------------------------------------
+三、修复验证
+----------------------------------------------------------------
+- 每处修复均以 TaskScheduler 为唯一 Folia 分流点：
+  isFolia()=false（Spigot/Paper/Purpur）时所有新分支退化为
+  原有行为（runTask / 同步直传 / 同步放音），四大核心中
+  非 Folia 三者零行为变化。
+- 新增 TaskSchedulerTest：重载选择（Runnable 优先于 Callable、
+  3 参/2 参/回退）、参数构造（Plugin 引导/World 引导/实体+任务）、
+  无效实体守卫。
+- ./gradlew test build 全绿后方可提交。
+================================================================

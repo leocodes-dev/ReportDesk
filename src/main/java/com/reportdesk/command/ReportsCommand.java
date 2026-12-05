@@ -688,7 +688,40 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
       return;
     }
 
-    player.teleport(target.getLocation());
+    if (plugin.taskScheduler().isFolia()) {
+
+      // Reading the target's location and teleporting the admin are both region-bound on Folia:
+      // read the location on the target's region, then run the teleport on the admin's region.
+      // Folia's teleport machinery handles the cross-region placement itself.
+      plugin
+          .taskScheduler()
+          .forEntity(
+              target,
+              () -> {
+                final org.bukkit.Location location = target.getLocation();
+
+                plugin
+                    .taskScheduler()
+                    .forEntity(
+                        player,
+                        () -> finishTeleport(player, location, report, target));
+              });
+
+      return;
+    }
+
+    finishTeleport(player, target.getLocation(), report, target);
+  }
+
+  private void finishTeleport(
+      Player player, org.bukkit.Location location, Report report, Player target) {
+
+    if (!player.isOnline() || !target.isOnline()) {
+
+      return;
+    }
+
+    player.teleport(location);
 
     player.sendMessage(
         plugin

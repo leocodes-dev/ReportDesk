@@ -356,19 +356,51 @@ public final class NotificationService {
       return;
     }
 
+    String sound = settings.staffSound();
+
+    boolean folia = plugin.taskScheduler().isFolia();
+
     for (Player online : Bukkit.getOnlinePlayers()) {
 
-      if (online.hasPermission(settings.staffPermission())) {
+      if (!online.hasPermission(settings.staffPermission())) {
 
-        try {
+        continue;
+      }
 
-          online.playSound(online.getLocation(), settings.staffSound(), 0.8f, 1.2f);
+      if (folia) {
 
-        } catch (RuntimeException ignored) {
+        // playSound is an entity operation that must run on the player's owning region, but this
+        // task runs on the global thread, so route each staff member's sound to their region.
+        plugin
+            .taskScheduler()
+            .forPlayer(
+                online.getUniqueId(),
+                () -> {
+                  Player current = Bukkit.getPlayer(online.getUniqueId());
 
-          // Invalid sound configured; do not break notifications.
+                  if (current != null) {
 
-        }
+                    try {
+
+                      current.playSound(current.getLocation(), sound, 0.8f, 1.2f);
+
+                    } catch (RuntimeException ignored) {
+
+                      // Invalid sound configured; do not break notifications.
+                    }
+                  }
+                });
+
+        continue;
+      }
+
+      try {
+
+        online.playSound(online.getLocation(), sound, 0.8f, 1.2f);
+
+      } catch (RuntimeException ignored) {
+
+        // Invalid sound configured; do not break notifications.
       }
     }
   }

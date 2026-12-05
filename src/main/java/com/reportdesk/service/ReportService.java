@@ -791,17 +791,52 @@ public final class ReportService {
 
     Report updated = applyPriority(report);
 
-    if (onlineTarget != null && plugin.config().evidence().enabled()) {
+    boolean captureEnabled = onlineTarget != null && plugin.config().evidence().enabled();
 
-      Evidence evidence = plugin.evidence().capture(onlineTarget, updated);
+    Evidence evidence = null;
 
-      if (evidence != null) {
+    if (captureEnabled) {
 
-        updated = updated.withEvidence(EvidenceMeta.of(evidence), System.currentTimeMillis());
+      if (plugin.taskScheduler().isFolia()) {
 
-        plugin.storage().saveEvidence(evidence);
+        // Reading the target's inventory/location/health is region-bound state: on Folia it must
+        // happen on the target's owning region, but the caller is on the reporter's thread
+        // (a different region) or the global thread. Defer just this snapshot; priority,
+        // notifications and the garbage-report handling below stay synchronous.
+        final Report priorityApplied = updated;
 
-        fireEvidenceCaptured(updated, evidence);
+        plugin
+            .taskScheduler()
+            .forEntity(
+                onlineTarget,
+                () -> {
+                  Evidence captured = plugin.evidence().capture(onlineTarget, priorityApplied);
+
+                  if (captured != null) {
+
+                    Report withEvidence =
+                        priorityApplied.withEvidence(
+                            EvidenceMeta.of(captured), System.currentTimeMillis());
+
+                    plugin.repository().put(withEvidence);
+
+                    plugin.storage().saveEvidence(captured);
+
+                    fireEvidenceCaptured(withEvidence, captured);
+                  }
+                });
+      } else {
+
+        evidence = plugin.evidence().capture(onlineTarget, updated);
+
+        if (evidence != null) {
+
+          updated = updated.withEvidence(EvidenceMeta.of(evidence), System.currentTimeMillis());
+
+          plugin.storage().saveEvidence(evidence);
+
+          fireEvidenceCaptured(updated, evidence);
+        }
       }
     }
 

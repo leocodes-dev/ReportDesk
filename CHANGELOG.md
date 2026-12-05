@@ -11,6 +11,28 @@
 
 ### 1.3.0 更新一览（2026-11-21，持续更新中）
 
+### Folia 区域线程模型修复（四核心兼容审计，2026-12-05）
+
+**背景**
+- 针对「1.20+ 与 Paper / Spigot / Folia / Purpur 四核心兼容」目标做全量审计（结论记录在 `bug.txt`）：1.20+ 版本与 Spigot/Paper/Purpur 路径经核实满足（双描述符 + 命令反射兜底 + 随包 relocate 库 + legacy 字符串边界）；Folia 上发现 7 处 region-thread 违规（bug.txt F-1 ~ F-7），本批次全部修复。
+
+**修复**
+- 聊天输入回调（F-1）：`ChatInputListener` 原经 `Bukkit.getScheduler().runTask` 回投全局线程，其 GUI 回调在 Folia 上违反实体 region 归属；改为 `TaskScheduler#forPlayer`，Folia 路由到玩家 region，Spigot/Paper/Purpur 退化为原行为。
+- GUI 重开任务（F-2）：`GuiService#runSync` 异步读盘后重开 GUI（证据页/聊天审阅/审计页/配置结果/维护/清理/导出/Webhook 测试共 8 处调用点）原走全局线程；新增 region 感知重载 `runSync(Player, Runnable)` 经 `TaskScheduler#forEntity` 路由，8 处调用点全部迁移。
+- 证据快照跨区读取（F-3）：`ReportService#finalizeNewReport` 在增强层开启时于举报人线程/全局线程读取目标玩家实体状态（位置/物品栏/健康/Ping）；Folia 上仅将快照采集延迟到目标 region 执行，优先级/通知/垃圾举报处理保持同步，非 Folia 核心零行为变化。
+- Folia 调度方法选择（F-4）：`TaskScheduler` 解析 `runTaskForEntity` 时可能先命中 Callable 重载导致 Runnable 参数不匹配、全部路由静默退化为全局线程；改为精确 Runnable 重载优先、宽松匹配仅兜底。
+- 离线实体守卫（F-5）：`TaskScheduler#forEntity` 前置 `isValid()` 判断，离线实体直接走全局调度器（任务内在线守卫自然短路），避免 Folia 调度异常路径。
+- 管理跨区传送（F-6）：`/reports tp` 原在管理员 region 读取目标位置并跨区传送达；Folia 上改为「目标 region 读位置 → 管理员 region 执行传送」两跳，非 Folia 保持同步直传。
+- 新举报提示音（F-7）：`NotificationService#playStaffSound`（默认开启）原在全局线程对全体管理员 `playSound`；Folia 上按管理员逐人路由到各自 region，非 Folia 保持同步。
+
+**测试**
+- 新增 `TaskSchedulerTest`（9 项）：Runnable 重载优先于 Callable、仅 Callable 构建的宽松兜底、2 参回退、未知调度器返回 null、Plugin 引导/World 引导/2 参三种参数构造、null 与失效实体及离线玩家回退全局调度器。全量 42 个测试类 310 用例通过（`./gradlew test build` 全绿）。
+
+**文档**
+- 新增 `bug.txt` 审计报告：四核心兼容结论 + F-1 ~ F-7 逐条现象/位置/修复说明。
+
+ReportDesk (unreleased 1.3.0, continued) completes a four-core compatibility audit (Spigot / Paper / Folia / Purpur on 1.20+) and fixes all seven Folia region-thread violations it uncovered (documented in `bug.txt` as F-1 through F-7): the chat-input callback now routes to the player's owning region instead of the global thread; the eight async-then-reopen GUI flows gained a region-aware `runSync(Player, Runnable)`; evidence snapshot capture of the reported target is deferred to the target's region only on Folia; region-scheduler resolution now prefers the exact `Runnable` overload of `runTaskForEntity` so the Folia path can no longer silently degrade to global-thread scheduling; invalid or offline entities skip the region call; `/reports tp` reads the target location on the target's region before teleporting on the admin's region; and the default-on staff notification sound is routed per staff member to their own region. A new `TaskSchedulerTest` (9 cases) covers overload selection, argument construction and the legacy fallback; the full suite passes at 310 tests, and non-Folia cores keep byte-for-byte previous behaviour because every new branch is gated on `TaskScheduler#isFolia`.
+
 **新增**
 - 多人协作：指派与转派（ROADMAP P1#4）。`/reports assign <id> <admin>` 把未认领（OPEN）举报指派给指定在线管理员，举报随之进入 CLAIMED；对已认领举报重复指派同一管理员为幂等无副作用。`/reports transfer <id> <admin>` 在管理员之间移交认领，保留原认领时间（`claimedAt` 不变），处理时限（SLA）时间线不重置。
 - 指派/转派被指派者定向提醒：staff 广播（`notifications.staff.enabled`）开启时随广播发送 `notify.staff-assigned` / `notify.staff-transferred`；广播关闭时按 `notifications.assign-notify-enabled`（默认 true）单独提醒被指派管理员，且被指派者未持有 staff 权限（`notifications.staff.permission`）时保持静音。

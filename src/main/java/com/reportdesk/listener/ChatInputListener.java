@@ -19,7 +19,6 @@
 package com.reportdesk.listener;
 
 import com.reportdesk.ReportDeskPlugin;
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -58,6 +57,11 @@ public final class ChatInputListener implements Listener {
 
     String text = event.getMessage();
 
-    Bukkit.getScheduler().runTask(plugin, () -> plugin.chatInput().consume(player, text));
+    // The pending callback may open inventories, which on Folia must run on the player's
+    // owning region. TaskScheduler routes there when on Folia and degrades to the legacy
+    // main-thread scheduler on Spigot/Paper/Purpur.
+    plugin
+        .taskScheduler()
+        .forPlayer(player.getUniqueId(), () -> plugin.chatInput().consume(player, text));
   }
 }
