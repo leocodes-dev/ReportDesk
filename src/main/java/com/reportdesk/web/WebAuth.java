@@ -84,6 +84,9 @@ public final class WebAuth {
 
   private final ConcurrentHashMap<String, Window> loginWindows = new ConcurrentHashMap<>();
 
+  /** Short-lived, single-purpose tokens used only by the read-only SSE stream. */
+  private final ConcurrentHashMap<String, Session> streamTokens = new ConcurrentHashMap<>();
+
   /** Generated when no config account exists; kept only as a digest. */
   private String bootstrapPasswordHash = "";
 
@@ -199,9 +202,13 @@ public final class WebAuth {
   }
 
   public void logout(String token) {
-    if (token != null) {
-      sessions.remove(token.trim());
-      requestWindows.remove(token.trim());
+    if (token == null) {
+      return;
+    }
+    Session removed = sessions.remove(token.trim());
+    requestWindows.remove(token.trim());
+    if (removed != null) {
+      streamTokens.values().removeIf(stream -> stream.username().equals(removed.username()));
     }
   }
 
@@ -209,6 +216,40 @@ public final class WebAuth {
     sessions.clear();
     requestWindows.clear();
     loginWindows.clear();
+    streamTokens.clear();
+  }
+
+  /**
+   * Issues a short-lived token that can only be used by {@code /api/events}. EventSource cannot
+   * send an Authorization header, so the browser would otherwise have to put the full session
+   * token in the URL where proxies and logs can record it.
+   */
+  public String issueStreamToken(String token) {
+    Session session = authenticate(token);
+    if (session == null) {
+      return null;
+    }
+    String stream = newToken();
+    long ttl = Math.min(120_000L, config.tokenTtlMinutes() * 60_000L);
+    streamTokens.put(
+        stream, new Session(session.username(), session.permissions(), now.getAsLong() + ttl));
+    return stream;
+  }
+
+  /** Authenticates a stream token. Returns null when it is unknown or expired. */
+  public Session authenticateStream(String token) {
+    if (token == null || token.isBlank()) {
+      return null;
+    }
+    Session session = streamTokens.get(token.trim());
+    if (session == null) {
+      return null;
+    }
+    if (!session.alive(now.getAsLong())) {
+      streamTokens.remove(token.trim());
+      return null;
+    }
+    return session;
   }
 
   private boolean loginRateLimited(String key, long current) {
@@ -288,6 +329,11 @@ public final class WebAuth {
     for (Map.Entry<String, Window> entry : new ArrayList<>(loginWindows.entrySet())) {
       if (current >= entry.getValue().resetAt()) {
         loginWindows.remove(entry.getKey());
+      }
+    }
+    for (Map.Entry<String, Session> entry : new ArrayList<>(streamTokens.entrySet())) {
+      if (!entry.getValue().alive(current)) {
+        streamTokens.remove(entry.getKey());
       }
     }
   }

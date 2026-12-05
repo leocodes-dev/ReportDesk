@@ -42,6 +42,7 @@ import java.util.Set;
  * @param snapshotLimit maximum number of reports returned by the dashboard snapshot endpoint
  * @param sseEnabled server-sent event stream switch
  * @param sseHeartbeatSeconds SSE heartbeat interval
+ * @param maxSseClients maximum simultaneous SSE connections
  */
 public record WebApiConfig(
     boolean enabled,
@@ -55,7 +56,8 @@ public record WebApiConfig(
     int pageSize,
     int snapshotLimit,
     boolean sseEnabled,
-    int sseHeartbeatSeconds) {
+    int sseHeartbeatSeconds,
+    int maxSseClients) {
 
   /** Permission keys accepted from config.yml and echoed to the browser. */
   public static final Set<String> VALID_PERMISSIONS =
@@ -76,11 +78,12 @@ public record WebApiConfig(
     pageSize = clamp(pageSize, 1, 200, 20);
     snapshotLimit = clamp(snapshotLimit, 1, 20_000, 1_000);
     sseHeartbeatSeconds = clamp(sseHeartbeatSeconds, 5, 300, 25);
+    maxSseClients = clamp(maxSseClients, 1, 200, 25);
   }
 
   public static WebApiConfig disabled() {
     return new WebApiConfig(
-        false, "127.0.0.1", 8888, List.of(), 480, 120, 10, 65_536, 20, 1_000, false, 25);
+        false, "127.0.0.1", 8888, List.of(), 480, 120, 10, 65_536, 20, 1_000, false, 25, 25);
   }
 
   private static int clamp(int value, int min, int max, int fallback) {

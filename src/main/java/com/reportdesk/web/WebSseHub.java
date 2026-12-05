@@ -81,11 +81,25 @@ public final class WebSseHub {
 
   /** Registers a new connection and sends the initial handshake. */
   public Client add(HttpExchange exchange, Set<String> permissions) throws IOException {
-    Client client = new Client(exchange, exchange.getResponseBody(), permissions);
-    clients.add(client);
-    client.write("retry: 3000\n\n");
-    client.write("event: hello\ndata: {\"ok\":true}\n\n");
-    return client;
+    return add(exchange, permissions, Integer.MAX_VALUE);
+  }
+
+  /**
+   * Registers a connection unless the configured cap is already reached. Returns {@code null} when
+   * full; in that case no handshake is written and the caller must close the exchange itself.
+   */
+  public Client add(HttpExchange exchange, Set<String> permissions, int maxClients)
+      throws IOException {
+    synchronized (clients) {
+      if (clients.size() >= maxClients) {
+        return null;
+      }
+      Client client = new Client(exchange, exchange.getResponseBody(), permissions);
+      clients.add(client);
+      client.write("retry: 3000\n\n");
+      client.write("event: hello\ndata: {\"ok\":true}\n\n");
+      return client;
+    }
   }
 
   public void remove(Object client) {

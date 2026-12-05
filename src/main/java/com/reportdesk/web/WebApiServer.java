@@ -36,6 +36,7 @@ import com.reportdesk.service.ConfigEditService;
 import com.reportdesk.storage.CsvExporter;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetSocketAddress;
@@ -265,13 +266,18 @@ public final class WebApiServer {
       if (token != null && token.regionMatches(true, 0, "Bearer ", 0, 7)) {
         token = token.substring(7).trim();
       }
-      // EventSource cannot send custom headers. The browser uses a short-lived session token in
-      // the query string only for the read-only SSE stream; all other calls require the header.
-      if (token == null && "/api/events".equals(path)) {
-        token = query(exchange).get("token");
-      }
-
       WebAuth.Session session = auth.authenticate(token);
+
+      // EventSource cannot send custom headers, so the browser exchanges its session token for a
+      // short-lived, read-only stream token in the query string. The full session token is never
+      // placed in a URL where a proxy or access log could record it.
+      if (session == null && "/api/events".equals(path)) {
+        String streamToken = query(exchange).get("token");
+        session = auth.authenticateStream(streamToken);
+        if (session != null) {
+          token = streamToken;
+        }
+      }
 
       if (session == null) {
         sendJson(exchange, 401, Map.of("error", "unauthorized"));
@@ -288,6 +294,12 @@ public final class WebApiServer {
     } catch (Forbidden exception) {
       try {
         sendJson(exchange, 403, Map.of("error", "forbidden"));
+      } catch (IOException ignored) {
+        // Response may already be committed.
+      }
+    } catch (PayloadTooLarge exception) {
+      try {
+        sendJson(exchange, 413, Map.of("error", "payload_too_large"));
       } catch (IOException ignored) {
         // Response may already be committed.
       }
@@ -318,6 +330,12 @@ public final class WebApiServer {
     if ("/api/logout".equals(path) && "POST".equals(method)) {
       auth.logout(token);
       sendJson(exchange, 200, Map.of("ok", true));
+      return;
+    }
+
+    if ("/api/stream-token".equals(path) && "POST".equals(method)) {
+      String streamToken = auth.issueStreamToken(token);
+      sendJson(exchange, 200, Map.of("token", streamToken == null ? "" : streamToken));
       return;
     }
 
@@ -432,7 +450,7 @@ public final class WebApiServer {
 
     if (segments.length == 1 && "GET".equals(method)) {
       Map<String, Object> result = new LinkedHashMap<>(WebDto.report(report));
-      if (report.evidence().present()) {
+      if (report.evidence().present() && session.has("evidence")) {
         try {
           Optional<com.reportdesk.core.Evidence> full =
               plugin.storage().loadEvidence(id).get(5, TimeUnit.SECONDS);
@@ -1167,12 +1185,22 @@ public final class WebApiServer {
   // -------------------------------------------------------------------
 
   private void events(HttpExchange exchange, WebAuth.Session session) throws IOException {
+    if (sse.size() >= config.maxSseClients()) {
+      sendJson(exchange, 503, Map.of("error", "too_many_streams"));
+      return;
+    }
+
     exchange.getResponseHeaders().set("Content-Type", "text/event-stream; charset=utf-8");
     exchange.getResponseHeaders().set("Cache-Control", "no-cache");
     exchange.getResponseHeaders().set("Connection", "keep-alive");
     exchange.sendResponseHeaders(200, 0);
 
-    Object client = sse.add(exchange, session.permissions());
+    Object client = sse.add(exchange, session.permissions(), config.maxSseClients());
+    if (client == null) {
+      // Another connection won the last slot between the check and the add.
+      exchange.close();
+      return;
+    }
     try {
       // Keep the handler alive until the client disconnects or the server stops.
       while (running.get()) {
@@ -1274,11 +1302,10 @@ public final class WebApiServer {
 
   private static final class Forbidden extends RuntimeException {}
 
+  static final class PayloadTooLarge extends RuntimeException {}
+
   private JsonObject body(HttpExchange exchange) throws IOException {
-    byte[] bytes = exchange.getRequestBody().readAllBytes();
-    if (bytes.length > config.maxBodyBytes()) {
-      throw new IllegalArgumentException("request body too large");
-    }
+    byte[] bytes = readLimited(exchange.getRequestBody(), config.maxBodyBytes());
     if (bytes.length == 0) {
       return new JsonObject();
     }
@@ -1287,6 +1314,29 @@ public final class WebApiServer {
     } catch (RuntimeException exception) {
       throw new IllegalArgumentException("invalid JSON body");
     }
+  }
+
+  /**
+   * Reads at most {@code limit} bytes, then probes one more byte so an oversized body is rejected
+   * without ever buffering it. Unlike {@code readAllBytes} this cannot be used to exhaust heap with
+   * a single unauthenticated request.
+   */
+  static byte[] readLimited(InputStream stream, int limit) throws IOException {
+    ByteArrayOutputStream out = new ByteArrayOutputStream(Math.min(limit, 8192));
+    byte[] buffer = new byte[8192];
+    int total = 0;
+    while (total <= limit) {
+      int read = stream.read(buffer, 0, Math.min(buffer.length, limit - total + 1));
+      if (read < 0) {
+        break;
+      }
+      out.write(buffer, 0, read);
+      total += read;
+    }
+    if (total > limit) {
+      throw new PayloadTooLarge();
+    }
+    return out.toByteArray();
   }
 
   private static String string(JsonObject body, String key) {
@@ -1347,6 +1397,15 @@ public final class WebApiServer {
       throws IOException {
     exchange.getResponseHeaders().set("Content-Type", contentType);
     exchange.getResponseHeaders().set("Cache-Control", "no-store");
+    exchange.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
+    exchange.getResponseHeaders().set("X-Frame-Options", "DENY");
+    exchange.getResponseHeaders().set("Referrer-Policy", "no-referrer");
+    exchange
+        .getResponseHeaders()
+        .set(
+            "Content-Security-Policy",
+            "default-src 'self'; script-src 'unsafe-inline' 'self'; style-src 'unsafe-inline' 'self'; "
+                + "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'");
     exchange.sendResponseHeaders(status, bytes.length);
     try (var out = exchange.getResponseBody()) {
       out.write(bytes);

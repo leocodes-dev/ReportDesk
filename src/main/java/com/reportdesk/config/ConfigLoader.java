@@ -511,7 +511,8 @@ public final class ConfigLoader {
         integer(section, "page-size", 20, 1, 200),
         integer(section, "snapshot-limit", 1_000, 1, 20_000),
         bool(section, "sse-enabled", true),
-        integer(section, "sse-heartbeat-seconds", 25, 5, 300));
+        integer(section, "sse-heartbeat-seconds", 25, 5, 300),
+        integer(section, "max-sse-clients", 25, 1, 200));
   }
 
   private boolean validBindAddress(String value) {

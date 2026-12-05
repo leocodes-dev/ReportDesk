@@ -485,6 +485,8 @@ web-api:
   sse-enabled: true
   # SSE 心跳间隔（秒），用于穿透反向代理的空闲连接超时。
   sse-heartbeat-seconds: 25
+  # 同时保持的 SSE 连接上限，防止单个账号耗尽 HTTP 工作线程。
+  max-sse-clients: 25
   # 登录 token 有效期（分钟）。
   token-ttl-minutes: 480
   # 单个会话每分钟允许的请求数。

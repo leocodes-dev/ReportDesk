@@ -2041,6 +2041,10 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 function escapeHTML(s){
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
+function safeColor(s, fallback = '#6b7280'){
+  const v = String(s == null ? '' : s).trim();
+  return /^#[0-9a-fA-F]{3,8}$/.test(v) ? v : fallback;
+}
 function debounce(fn, wait){ let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), wait); }; }
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -2152,6 +2156,7 @@ let watch = [];
 let token = '';
 let boot = null;
 let sse = null;
+let sseRestartTimer = null;
 
 async function api(path, options) {
   const opts = Object.assign({ method: 'GET', headers: {} }, options || {});
@@ -2221,15 +2226,28 @@ async function loadAll() {
   }
 }
 
-function startSse() {
+async function startSse() {
   if (sse || !token || !boot || !boot.sseEnabled) return;
   try {
-    sse = new EventSource('/api/events?token=' + encodeURIComponent(token));
+    // Exchange the session token for a short-lived, read-only stream token so the full
+    // credential never appears in a URL or an access log.
+    const exchanged = await api('/api/stream-token', { method: 'POST' });
+    if (!exchanged.token) return;
+    sse = new EventSource('/api/events?token=' + encodeURIComponent(exchanged.token));
     const reload = debounce(() => { loadAll(); }, 350);
     ['reports', 'refresh', 'config', 'watchlist'].forEach(ev => sse.addEventListener(ev, reload));
+    sse.addEventListener('error', () => {
+      if (!sse) return;
+      sse.close();
+      sse = null;
+      if (!sseRestartTimer) {
+        sseRestartTimer = setTimeout(() => { sseRestartTimer = null; startSse(); }, 3000);
+      }
+    });
   } catch (_) { /* EventSource unavailable: manual refresh still works */ }
 }
 function stopSse() {
+  if (sseRestartTimer) { clearTimeout(sseRestartTimer); sseRestartTimer = null; }
   if (sse) { sse.close(); sse = null; }
 }
 const isOpen = r => r.status === 'open' || r.status === 'claimed';
@@ -2307,7 +2325,7 @@ function prioTag(p){
 }
 function catTag(id){
   const c = CAT_MAP[id] || CAT_MAP.other;
-  return `<span class="cat-tag" style="color:${c.color}">${c.name}</span>`;
+  return `<span class="cat-tag" style="color:${safeColor(c.color)}">${escapeHTML(c.name)}</span>`;
 }
 function avatar(name, size){
   const st = size ? `width:${size}px;height:${size}px;border-radius:8px;font-size:${Math.round(size*0.38)}px` : '';
@@ -2490,12 +2508,15 @@ function renderCatList(){
   const st = computeStats();
   const rows = CATEGORIES.map(c => ({ ...c, n: st.byCat[c.id] || 0 })).sort((a,b) => b.n - a.n);
   const max = Math.max(...rows.map(r => r.n), 1);
-  $('#catList').innerHTML = rows.map(c => `
+  $('#catList').innerHTML = rows.map(c => {
+    const color = safeColor(c.color);
+    return `
     <div class="cat-row">
-      <span class="cat-name">${c.name}</span>
-      <div class="cat-bar"><span data-w="${(c.n/max*100).toFixed(1)}" style="background:linear-gradient(90deg,${c.color},${c.color}88);color:${c.color}"></span></div>
+      <span class="cat-name">${escapeHTML(c.name)}</span>
+      <div class="cat-bar"><span data-w="${(c.n/max*100).toFixed(1)}" style="background:linear-gradient(90deg,${color},${color}88);color:${color}"></span></div>
       <span class="cat-val">${c.n}</span>
-    </div>`).join('');
+    </div>`;
+  }).join('');
   setTimeout(() => { $$('#catList .cat-bar span').forEach(el => { el.style.width = el.dataset.w + '%'; }); }, 60);
 }
 
@@ -3288,7 +3309,7 @@ function openAssign(id, mode){
   $('#assignTitle').textContent = assignMode === 'transfer' ? '转派举报' : '指派举报';
   $('#assignSub').textContent = `#${id} · ${r.target}`;
   $('#assignStaff').innerHTML = STAFF.filter(s => s.name !== currentUser.name)
-    .map(s => `<option value="${s.name}">${s.name}（${s.role}${s.online ? '' : ' · 离线'}）</option>`).join('');
+    .map(s => `<option value="${escapeHTML(s.name)}">${escapeHTML(s.name)}（${escapeHTML(s.role)}${s.online ? '' : ' · 离线'}）</option>`).join('');
   openModal('#assignModal');
 }
 
@@ -3336,7 +3357,7 @@ function renderNotif(){
   $('#bellDot').style.display = open.length ? 'block' : 'none';
   $('#notifList').innerHTML = open.slice(0, 8).map(r => `
     <div class="notif-item" data-open="${r.id}">
-      <div class="ni-ico" style="background:${catOf(r).color}1f;color:${catOf(r).color}">${ICON.flag}</div>
+      <div class="ni-ico" style="background:${safeColor(catOf(r).color)}1f;color:${safeColor(catOf(r).color)}">${ICON.flag}</div>
       <div class="ni-txt"><b>${escapeHTML(r.target)} · ${escapeHTML(catOf(r).name)}</b><span>#${r.id} · ${timeAgo(r.createdAt)} · ${PRIO[r.priority].label}优先级</span></div>
     </div>`).join('') || '<div class="empty" style="padding:26px"><p>暂无待受理举报</p></div>';
 }

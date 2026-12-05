@@ -11,6 +11,30 @@
 
 ### 1.3.0 更新一览（2026-11-21，持续更新中）
 
+### 发布前安全排查与加固（安全，2026-12-05）
+
+ReportDesk 1.3.0（未发布）在发布前对插件做了一次覆盖 Web API、游戏内命令、存储与前端的漏洞排查，并修复了其中可直接利用的问题。HTTP 请求体过去先用 `readAllBytes()` 无上限读取再与 `max-body-bytes` 比较，单个请求即可把堆内存打满；现在改为按上限 +1 字节的流式有界读取，超限立即返回 413。举报详情接口过去会把完整证据快照附加到响应中，绕过了专供证据端点使用的 `evidence` 权限；现在只有具备该权限的会话才能拿到完整证据。SSE 连接数量过去没有上限，持有账号的攻击者可以开大量长连接耗尽 HTTP 工作线程；新增配置项 `web-api.max-sse-clients`（默认 25）并在注册连接时原子校验。EventSource 无法携带自定义请求头，过去直接把完整会话 token 放进 URL，可能被引擎访问日志记录；现在浏览器先调用 `/api/stream-token` 换取两分钟有效、仅可用于 `/api/events` 的只读流 token，且退出登录会立即吊销。所有响应统一补充 `X-Content-Type-Options`、`X-Frame-Options`、`Referrer-Policy` 与限制性 `Content-Security-Policy`，前端对分类名、颜色与管理员选项补上 HTML/CSS 转义。命令权限、文件存储路径与配置写入路径经复核未发现越权或路径穿越问题。
+
+ReportDesk 1.3.0 (unreleased) completes a pre-release vulnerability sweep across the Web API, in-game commands, storage and bundled front end, and fixes the issues that were directly exploitable. HTTP bodies were previously read without a bound via `readAllBytes()` and only then compared with `max-body-bytes`, allowing a single request to exhaust the heap; reads are now streamed up to the configured limit plus one byte, with an immediate 413 response when exceeded. The report detail endpoint attached the full evidence snapshot without checking the `evidence` permission enforced by the dedicated evidence endpoint; full evidence is now only returned to sessions holding that permission. SSE connections were unbounded, so an account holder could exhaust the HTTP worker pool with long-lived streams; the new `web-api.max-sse-clients` setting (default 25) caps concurrent streams at registration time. Because EventSource cannot send custom headers, the full session token used to appear in the URL where access logs could capture it; the browser now exchanges it at `/api/stream-token` for a two-minute, read-only stream token restricted to `/api/events`, revoked on logout. All responses now carry `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and a restrictive `Content-Security-Policy`, and the front end escapes category names, colours and staff options. Command permissions, storage paths and config write paths were reviewed with no privilege-escalation or path-traversal findings.
+
+**安全**
+- `WebApiServer#readLimited` 流式读取请求体，最多读取 `max-body-bytes + 1` 字节；超限返回 413 `payload_too_large`，避免无认证的大 body 内存耗尽。
+- 举报详情仅在会话具备 `evidence` 权限时附加完整证据；`full-evidence` 端点原有权限校验保持不变。
+- 新增 `web-api.max-sse-clients`（1–200，默认 25）与 `WebSseHub` 的带上限注册，连接满时返回 503；新配置键已接入 `ConfigLoader`，旧配置无需修改。
+- 新增 `/api/stream-token`：用会话 token 换取 120 秒有效、只能访问 `/api/events` 的只读 token；`WebAuth` 在会话过期、退出登录与失效全部会话时同步清理流 token。前端 `startSse` 改为换取流 token 后再建立 EventSource，并在错误时重新换取而非复用旧 token。
+- 所有 HTTP 响应增加 `nosniff` / `DENY` / `no-referrer` / CSP 头，降低 MIME 嗅探、点击劫持与跨站数据外带风险。
+- 前端 `escapeHTML` 覆盖分类名、指派对象与角色名；分类颜色新增 `safeColor` 白名单（仅允许 `#RGB` / `#RRGGBB` 等十六进制值），防止配置值注入 CSS。
+
+**审计结论**
+- 静态页面只服务 `/` 与 `/index.html`，无路径穿越；证据文件名只由数字举报 ID 拼成，也不受玩家名控制。
+- 登录限流按真实远端 IP 而非可伪造的 `X-Forwarded-For` 计数，摘要比较为常量时间；token 由 `SecureRandom` 生成。
+- 所有写操作仍强制校验对应权限键（`admin` / `close` / `assign` / `delete` / `config` / `watch` / `maintenance`），并调度到服务器主线程复用服务层；`/reports` 与 `/report` 命令的权限默认值保持 `op` / `true` 不变。
+- 剩余建议（未改动，避免破坏现有配置）：账号密码当前仍为无盐 SHA-256，若用于公网建议改用专用密码哈希并限制绑定地址；前端 token 存于 `localStorage`，若担心 XSS 残留可改用 `sessionStorage`。
+
+**测试**
+- 新增 `WebSecurityTest`（6 项）：请求体边界与最大读取字节数、流 token 的只读性/过期/退出吊销、SSE 上限钳制。
+- `./gradlew test build` 全绿，359 项测试通过；内嵌 JavaScript `node --check` 通过。
+
 ### 浏览器网页管理后台（功能 / 安全，2026-12-05）
 
 ReportDesk 1.3.0（未发布）新增插件内置的浏览器管理后台：插件启动时内嵌 HTTP 服务并托管单文件网页，管理员访问 `http://localhost:8888` 即可在浏览器中审核举报、查看玩家档案与统计、维护关注列表、查阅审计日志、热改配置与执行维护操作。所有读写都通过 REST API 调用既有 `ReportService` / `WatchlistService` / `ConfigEditService` 等服务层，网页侧不再包含任何虚构数据；写操作统一调度到服务器主线程，审计与存储沿用既有异步路径。页面按用户要求移除了「提交举报」「我的举报」与「传送到目标」三类管理员不需要的入口，改用 SSE 在举报新增、状态变化和配置变更时自动刷新。浏览器账号独立于 Minecraft 账号，只保存 SHA-256 摘要；未配置账号时首次启动生成随机临时密码并仅在控制台打印一次。默认仅绑定 `127.0.0.1`，管理员可显式改为 `0.0.0.0` 以开放局域网 / 公网访问，并配合账号密码、限流与自身防火墙策略使用。
